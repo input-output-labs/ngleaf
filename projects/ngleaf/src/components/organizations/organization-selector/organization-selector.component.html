@@ -35,23 +35,16 @@
             (keyup)="$event.stopPropagation()">
         </mat-form-field>
       </div>
-      <mat-list role="list" class="organization-list" *ngIf="(filteredOrganizations$ | async)?.length; else noOrganizations">
-        <mat-list-item role="listitem" *ngFor="let organization of filteredOrganizations$ | async" >
-          <button mat-menu-item class="organization-option" (click)="selectOrganization(organization)" [attr.title]="organization.name">
-            <span class="organization-name">{{ organization.name }}</span>
-          </button>
-        </mat-list-item>
-
-        <ng-container *ngIf="(adminOnlyOrganizations$ | async)?.length;">
-          <mat-divider></mat-divider>
-          <mat-list-item role="listitem" *ngFor="let organization of adminOnlyOrganizations$ | async" >
-            <button mat-menu-item class="organization-option" (click)="selectOrganization(organization)" [attr.title]="organization.name">
-              <mat-icon>admin_panel_settings</mat-icon>
-              <span class="organization-name">{{ organization.name }}</span>
+      <ng-container *ngIf="displayedOrganizations$ | async as organizations">
+        <mat-list role="list" class="organization-list" *ngIf="organizations.length; else noOrganizations">
+          <mat-list-item role="listitem" *ngFor="let option of organizations">
+            <button mat-menu-item class="organization-option" (click)="selectOrganization(option.organization)" [attr.title]="option.organization.name">
+              <mat-icon *ngIf="!option.member">admin_panel_settings</mat-icon>
+              <span class="organization-name">{{ option.organization.name }}</span>
             </button>
           </mat-list-item>
-        </ng-container>
-      </mat-list>
+        </mat-list>
+      </ng-container>
     </div>
   </mat-menu>
   <ng-template #noOrganizations> {{ 'leaf.organization-selector.no-organizations' | translate }} </ng-template>

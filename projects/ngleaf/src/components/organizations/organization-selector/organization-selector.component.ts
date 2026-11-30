@@ -1,6 +1,6 @@
 import { Component, EventEmitter, Input, OnInit, Output, ViewChild } from '@angular/core';
 import { LeafAccountModel, LeafOrganization, OrganizationsApiClientService } from '../../../api';
-import { combineLatest, map, Observable, of, startWith, switchMap } from 'rxjs';
+import { combineLatest, map, Observable, of, shareReplay, startWith, switchMap } from 'rxjs';
 import { Store, select } from '@ngrx/store';
 import { listMyOrganizations, selectCurrentOrganization, selectMyOrganizationsData, setCurrentOrganizationId, upsertMyOrganization } from '../../../store/core/organizations';
 import { selectCurrentAccountData } from '../../../store';
@@ -45,6 +45,7 @@ export class OrganizationSelectorComponent implements OnInit {
   public organizations$: Observable<LeafOrganization[]>;
   public filteredOrganizations$: Observable<LeafOrganization[]>;
   public adminOnlyOrganizations$: Observable<LeafOrganization[]>;
+  public displayedOrganizations$: Observable<{ organization: LeafOrganization; member: boolean }[]>;
   public currentOrganization$: Observable<LeafOrganization>;
   public searchField: FormControl = new FormControl('');
 
@@ -56,8 +57,8 @@ export class OrganizationSelectorComponent implements OnInit {
       this.organizations$,
       this.searchField.valueChanges.pipe(startWith(''))
     ]).pipe(
-      map(([organizations, search]) => 
-        organizations.filter(
+      map(([organizations, search]) =>
+        (organizations ?? []).filter(
           organization => organization.name.toLowerCase().includes(search.toLowerCase())
         ).sort((a, b) => a.name.localeCompare(b.name))
       )
@@ -75,7 +76,7 @@ export class OrganizationSelectorComponent implements OnInit {
         if (account?.admin) {
           const searched = search.trim() !== '';
           if (this.adminCompleteMode === "always" || (this.adminCompleteMode === "search" && searched)) {
-            return this.organizationsApiClient.listAllOrganizations({ nameFilter: search, limit: 15 });
+            return this.organizationsApiClient.listAllOrganizations({ nameFilter: search ?? '', limit: 15 });
           }
         }
         return of([]);
@@ -88,7 +89,17 @@ export class OrganizationSelectorComponent implements OnInit {
       map(([adminOrganizations, personalOrganizations]) => {
         const personalIds = new Set((personalOrganizations ?? []).map(organization => organization.id));
         return (adminOrganizations ?? []).filter(organization => !personalIds.has(organization.id));
-      })
+      }),
+      shareReplay({ bufferSize: 1, refCount: true })
+    );
+    this.displayedOrganizations$ = combineLatest([
+      this.filteredOrganizations$,
+      this.adminOnlyOrganizations$,
+    ]).pipe(
+      map(([personalOrganizations, adminOrganizations]) => [
+        ...(personalOrganizations ?? []).map(organization => ({ organization, member: true })),
+        ...(adminOrganizations ?? []).map(organization => ({ organization, member: false })),
+      ].sort((a, b) => a.organization.name.localeCompare(b.organization.name)))
     );
   }
 
