@@ -275,8 +275,12 @@ export class LeafSessionService {
     });
   }
 
-  public addPrivateToken(name, expiration): Promise<string> {
-    const privateToken = { name, expiration };
+  public listAccessTokenScopes(): Observable<string[]> {
+    return this.authHttp.get<string[]>(this.config.serverUrl + '/account/scopes');
+  }
+
+  public addPrivateToken(name, expiration, scopes: string[]): Promise<string> {
+    const privateToken = { name, expiration: this.formatExpiration(expiration), scopes };
     return new Promise<string>((resolve) => {
       this.authHttp
         .post<any>(
@@ -291,6 +295,19 @@ export class LeafSessionService {
           () => {}
         );
     });
+  }
+
+  private formatExpiration(expiration): string | null {
+    if (expiration == null || expiration === '') {
+      return null;
+    }
+    const date = expiration instanceof Date ? expiration : new Date(expiration);
+    if (Number.isNaN(date.getTime())) {
+      return null;
+    }
+    const month = ('0' + (date.getMonth() + 1)).slice(-2);
+    const day = ('0' + date.getDate()).slice(-2);
+    return date.getFullYear() + '-' + month + '-' + day;
   }
 
   public revokePrivateToken(name) {

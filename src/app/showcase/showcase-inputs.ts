@@ -198,6 +198,9 @@ export const SHOWCASE_INPUTS: Record<string, ShowcaseInputField[]> = {
     input('passwordControl', 'control', 'S3cret-leaf'),
     input('minimumPasswordSecurity', 'select', '', { options: security, nullable: true }),
   ],
+  'leaf-account-settings-access-tokens': [
+    input('showHeader', 'boolean', true),
+  ],
   'leaf-copy-to-clipboard': [
     input('valueToCopy', 'string', 'leaf'),
     input('icon', 'string', 'content_copy'),

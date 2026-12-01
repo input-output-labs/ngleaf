@@ -1,0 +1,37 @@
+<h2 mat-dialog-title>Scopes</h2>
+
+<mat-dialog-content>
+  <mat-tree
+    #tree
+    [dataSource]="data.tree"
+    [childrenAccessor]="scopeChildren"
+    [trackBy]="trackScopeNode">
+    <mat-nested-tree-node *matTreeNodeDef="let node" [isExpandable]="node.children.length > 0">
+      <div class="scope-tree-node">
+        <button
+          mat-icon-button
+          type="button"
+          *ngIf="node.children.length"
+          matTreeNodeToggle
+          [attr.aria-label]="'Toggle ' + node.path">
+          <mat-icon>{{ tree.isExpanded(node) ? 'expand_more' : 'chevron_right' }}</mat-icon>
+        </button>
+        <span class="scope-tree-spacer" *ngIf="!node.children.length"></span>
+        <mat-checkbox
+          [checked]="isScopeNodeChecked(node)"
+          [indeterminate]="isScopeNodeIndeterminate(node)"
+          (change)="toggleScopeNode(node, $event.checked)">
+          {{ node.name }}
+        </mat-checkbox>
+      </div>
+      <div class="scope-tree-children" [class.scope-tree-children-collapsed]="!tree.isExpanded(node)">
+        <ng-container matTreeNodeOutlet></ng-container>
+      </div>
+    </mat-nested-tree-node>
+  </mat-tree>
+</mat-dialog-content>
+
+<mat-dialog-actions align="end">
+  <button mat-button type="button" mat-dialog-close>Cancel</button>
+  <button mat-flat-button type="button" color="primary" (click)="confirm()">Select</button>
+</mat-dialog-actions>

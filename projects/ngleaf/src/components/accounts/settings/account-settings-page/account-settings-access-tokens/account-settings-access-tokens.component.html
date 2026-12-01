@@ -1,15 +1,16 @@
-<div class="header-line">
-  <div class="title">
-    <h2 class="">ACCESS TOKENS</h2>
+<ng-container *ngIf="showHeader">
+  <div class="header-line">
+    <div class="title">
+      <h2 class="">ACCESS TOKENS</h2>
+    </div>
   </div>
-</div>
 
-<mat-divider></mat-divider>
+  <mat-divider></mat-divider>
 
-
-<div class="container-spacer">
-  You can generate a personal access token for each application you use that needs access to this web application API.
-</div>
+  <div class="container-spacer">
+    You can generate a personal access token for each application you use that needs access to this web application API.
+  </div>
+</ng-container>
 
 <mat-divider *ngIf="createdToken"></mat-divider>
 
@@ -17,7 +18,15 @@
 <div class="container-spacer" *ngIf="createdToken">
   <h5 class="">Your new Access Token</h5>
   <mat-card appearance="outlined" class="content-wrap">
-    {{createdToken}}
+    <span class="token-value">{{createdToken}}</span>
+    <button
+      mat-icon-button
+      type="button"
+      aria-label="Copy access token"
+      matTooltip="Copy"
+      [cdkCopyToClipboard]="createdToken">
+      <mat-icon>content_copy</mat-icon>
+    </button>
   </mat-card>
   <br/>
   <small class="warn small">Make sure you save it - you won't be able to access it again.</small>
@@ -40,6 +49,21 @@
           <input matInput [matDatepicker]="picker" placeholder="Choose a date" formControlName="expiration">
           <mat-datepicker-toggle matSuffix [for]="picker"></mat-datepicker-toggle>
           <mat-datepicker #picker></mat-datepicker>
+        </mat-form-field>
+      </div>
+    </div>
+    <div class="row">
+      <div class="input">
+        <mat-form-field class="scope-field" (click)="openScopeDialog()">
+          <mat-label>Scopes</mat-label>
+          <mat-chip-grid #chipGrid aria-label="Scopes">
+            <mat-chip-row *ngFor="let scope of selectedScopes">{{ scope }}</mat-chip-row>
+            <input
+              readonly
+              [matChipInputFor]="chipGrid"
+              [placeholder]="selectedScopes.length ? '' : 'Scopes'"
+              (focus)="openScopeDialog()">
+          </mat-chip-grid>
         </mat-form-field>
       </div>
     </div>
@@ -73,6 +97,21 @@
           <td mat-cell *matCellDef="let element">
               <span *ngIf="element.expiration">{{element.expiration | date:'MMMM d, y' }}</span>
               <span *ngIf="!element.expiration">Never</span>
+          </td>
+        </ng-container>
+
+        <ng-container matColumnDef="scopes">
+          <th mat-header-cell *matHeaderCellDef> Scopes </th>
+          <td mat-cell *matCellDef="let element">
+            <mat-chip-listbox class="scopes-cell">
+              <mat-chip *ngFor="let scope of scopeBadges(element.scopes)" [selectable]="false">{{ scope }}</mat-chip>
+              <mat-chip
+                *ngIf="extraScopeCount(element.scopes) as extra"
+                [selectable]="false"
+                [matTooltip]="scopesTooltip(element.scopes)">
+                + {{ extra }} scope
+              </mat-chip>
+            </mat-chip-listbox>
           </td>
         </ng-container>
 

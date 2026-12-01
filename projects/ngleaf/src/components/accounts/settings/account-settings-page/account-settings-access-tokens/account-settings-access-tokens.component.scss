@@ -37,6 +37,31 @@ table {
 }
 
 .content-wrap {
-  width: 480px;
-  overflow-wrap: break-word;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  max-width: 560px;
+  box-sizing: border-box;
+}
+
+.token-value {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.scopes-cell {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  align-items: center;
+}
+
+.scope-field {
+  cursor: pointer;
+
+  input {
+    cursor: pointer;
+  }
 }

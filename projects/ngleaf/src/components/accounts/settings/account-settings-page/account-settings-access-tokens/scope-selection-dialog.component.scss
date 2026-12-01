@@ -1,0 +1,18 @@
+.scope-tree-node {
+  display: flex;
+  align-items: center;
+  min-height: 32px;
+}
+
+.scope-tree-spacer {
+  width: 40px;
+  flex: 0 0 40px;
+}
+
+.scope-tree-children {
+  padding-left: 24px;
+}
+
+.scope-tree-children-collapsed {
+  display: none;
+}

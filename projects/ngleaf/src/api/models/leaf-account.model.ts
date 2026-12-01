@@ -5,6 +5,7 @@ export interface LeafPrivateTokenModel {
   created?: Date;
   expiration?: Date;
   accountId?: string;
+  scopes?: string[];
 }
 
 export interface LeafAccountAuthentication {
