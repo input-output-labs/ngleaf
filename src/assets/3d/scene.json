@@ -1,0 +1,3269 @@
+{
+  "decor": {
+    "biome": "campagne",
+    "seed": 3
+  },
+  "entities": [
+    {
+      "type": "ground",
+      "id": "sol",
+      "name": "Yard",
+      "width": 62,
+      "depth": 50,
+      "material": "goudron",
+      "zIndex": 0,
+      "position": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "rotation": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      }
+    },
+    {
+      "type": "ground",
+      "id": "sol-usine",
+      "name": "Factory floor",
+      "width": 24,
+      "depth": 14.2,
+      "material": "beton",
+      "zIndex": 1,
+      "position": {
+        "x": 0,
+        "y": 0,
+        "z": -3.05
+      },
+      "rotation": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      }
+    },
+    {
+      "type": "ground",
+      "id": "sol-bureaux",
+      "name": "Office floor",
+      "width": 22,
+      "depth": 5.4,
+      "material": "parquet",
+      "zIndex": 2,
+      "position": {
+        "x": 0,
+        "y": 0,
+        "z": 7.45
+      },
+      "rotation": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      }
+    },
+    {
+      "type": "ground",
+      "id": "parking",
+      "name": "Parking",
+      "width": 20,
+      "depth": 10,
+      "material": "parking",
+      "zIndex": 1,
+      "position": {
+        "x": -8,
+        "y": 0,
+        "z": 18.5
+      },
+      "rotation": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      }
+    },
+    {
+      "type": "ground",
+      "id": "autoroute",
+      "name": "Highway",
+      "width": 8,
+      "depth": 32,
+      "material": "autoroute",
+      "zIndex": 2,
+      "position": {
+        "x": 6,
+        "y": 0,
+        "z": 30
+      },
+      "rotation": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      }
+    },
+    {
+      "type": "ground",
+      "id": "parking-bus",
+      "name": "Bus parking",
+      "width": 12,
+      "depth": 6,
+      "material": "parking",
+      "zIndex": 1,
+      "position": {
+        "x": -4,
+        "y": 0,
+        "z": 27
+      },
+      "rotation": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      }
+    },
+    {
+      "type": "ground",
+      "id": "heliport",
+      "name": "Helipad",
+      "width": 8,
+      "depth": 8,
+      "material": "heliport",
+      "zIndex": 1,
+      "position": {
+        "x": -25,
+        "y": 0,
+        "z": 11
+      },
+      "rotation": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      }
+    },
+    {
+      "type": "ground",
+      "id": "zone-stock",
+      "name": "Storage area",
+      "width": 14,
+      "depth": 8,
+      "material": "beton",
+      "zIndex": 1,
+      "position": {
+        "x": -23,
+        "y": 0,
+        "z": -4
+      },
+      "rotation": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      }
+    },
+    {
+      "type": "building",
+      "id": "hall-industriel",
+      "name": "Factory",
+      "width": 24,
+      "depth": 14.1,
+      "height": 6,
+      "slopeWidth": 3,
+      "slopeHeight": 2.5,
+      "wallMaterial": "brique",
+      "roofMaterial": "fer",
+      "roof": "redents",
+      "chimney": true,
+      "openings": [
+        {
+          "type": "door",
+          "wall": "back",
+          "along": 0,
+          "width": 2.38,
+          "height": 3.15,
+          "sill": 0
+        },
+        {
+          "type": "door",
+          "wall": "front",
+          "along": 0,
+          "width": 2,
+          "height": 2.2,
+          "sill": 0
+        },
+        {
+          "type": "window",
+          "wall": "back",
+          "along": -10.1,
+          "width": 1.7,
+          "height": 1.45,
+          "sill": 3.85
+        },
+        {
+          "type": "window",
+          "wall": "back",
+          "along": -7.9,
+          "width": 1.7,
+          "height": 1.45,
+          "sill": 3.85
+        },
+        {
+          "type": "window",
+          "wall": "back",
+          "along": -5.6,
+          "width": 1.7,
+          "height": 1.45,
+          "sill": 3.85
+        },
+        {
+          "type": "window",
+          "wall": "back",
+          "along": -3.4,
+          "width": 1.7,
+          "height": 1.45,
+          "sill": 3.85
+        },
+        {
+          "type": "window",
+          "wall": "back",
+          "along": 3.4,
+          "width": 1.7,
+          "height": 1.45,
+          "sill": 3.85
+        },
+        {
+          "type": "window",
+          "wall": "back",
+          "along": 5.6,
+          "width": 1.7,
+          "height": 1.45,
+          "sill": 3.85
+        },
+        {
+          "type": "window",
+          "wall": "back",
+          "along": 7.9,
+          "width": 1.7,
+          "height": 1.45,
+          "sill": 3.85
+        },
+        {
+          "type": "window",
+          "wall": "back",
+          "along": 10.1,
+          "width": 1.7,
+          "height": 1.45,
+          "sill": 3.85
+        },
+        {
+          "type": "window",
+          "wall": "left",
+          "along": -4.5,
+          "width": 1.7,
+          "height": 1.45,
+          "sill": 3.85
+        },
+        {
+          "type": "window",
+          "wall": "left",
+          "along": -2.3,
+          "width": 1.7,
+          "height": 1.45,
+          "sill": 3.85
+        },
+        {
+          "type": "window",
+          "wall": "left",
+          "along": 0,
+          "width": 1.7,
+          "height": 1.45,
+          "sill": 3.85
+        },
+        {
+          "type": "window",
+          "wall": "left",
+          "along": 2.3,
+          "width": 1.7,
+          "height": 1.45,
+          "sill": 3.85
+        },
+        {
+          "type": "window",
+          "wall": "left",
+          "along": 4.5,
+          "width": 1.7,
+          "height": 1.45,
+          "sill": 3.85
+        },
+        {
+          "type": "window",
+          "wall": "right",
+          "along": -4.5,
+          "width": 1.7,
+          "height": 1.45,
+          "sill": 3.85
+        },
+        {
+          "type": "window",
+          "wall": "right",
+          "along": -2.3,
+          "width": 1.7,
+          "height": 1.45,
+          "sill": 3.85
+        },
+        {
+          "type": "window",
+          "wall": "right",
+          "along": 0,
+          "width": 1.7,
+          "height": 1.45,
+          "sill": 3.85
+        },
+        {
+          "type": "window",
+          "wall": "right",
+          "along": 2.3,
+          "width": 1.7,
+          "height": 1.45,
+          "sill": 3.85
+        },
+        {
+          "type": "window",
+          "wall": "right",
+          "along": 4.5,
+          "width": 1.7,
+          "height": 1.45,
+          "sill": 3.85
+        }
+      ],
+      "position": {
+        "x": 0,
+        "y": 0,
+        "z": -3.1
+      },
+      "rotation": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      }
+    },
+    {
+      "type": "building",
+      "id": "bureaux",
+      "name": "Offices",
+      "width": 24,
+      "depth": 6.7,
+      "height": 4,
+      "wallMaterial": "beton",
+      "roofMaterial": "fer",
+      "roof": "terrasse",
+      "chimney": false,
+      "openings": [
+        {
+          "type": "door",
+          "wall": "front",
+          "along": 0,
+          "width": 2.38,
+          "height": 2.2,
+          "sill": 0
+        },
+        {
+          "type": "door",
+          "wall": "back",
+          "along": 0,
+          "width": 2,
+          "height": 2.2,
+          "sill": 0
+        },
+        {
+          "type": "window",
+          "wall": "front",
+          "along": -10.1,
+          "width": 1.7,
+          "height": 1.12,
+          "sill": 2.4
+        },
+        {
+          "type": "window",
+          "wall": "front",
+          "along": -7.9,
+          "width": 1.7,
+          "height": 1.12,
+          "sill": 2.4
+        },
+        {
+          "type": "window",
+          "wall": "front",
+          "along": -5.6,
+          "width": 1.7,
+          "height": 1.12,
+          "sill": 2.4
+        },
+        {
+          "type": "window",
+          "wall": "front",
+          "along": -3.4,
+          "width": 1.7,
+          "height": 1.12,
+          "sill": 2.4
+        },
+        {
+          "type": "window",
+          "wall": "front",
+          "along": 3.4,
+          "width": 1.7,
+          "height": 1.12,
+          "sill": 2.4
+        },
+        {
+          "type": "window",
+          "wall": "front",
+          "along": 5.6,
+          "width": 1.7,
+          "height": 1.12,
+          "sill": 2.4
+        },
+        {
+          "type": "window",
+          "wall": "front",
+          "along": 7.9,
+          "width": 1.7,
+          "height": 1.12,
+          "sill": 2.4
+        },
+        {
+          "type": "window",
+          "wall": "front",
+          "along": 10.1,
+          "width": 1.7,
+          "height": 1.12,
+          "sill": 2.4
+        },
+        {
+          "type": "window",
+          "wall": "left",
+          "along": -1.1,
+          "width": 1.7,
+          "height": 1.12,
+          "sill": 2.4
+        },
+        {
+          "type": "window",
+          "wall": "left",
+          "along": 1.1,
+          "width": 1.7,
+          "height": 1.12,
+          "sill": 2.4
+        },
+        {
+          "type": "window",
+          "wall": "right",
+          "along": -1.1,
+          "width": 1.7,
+          "height": 1.12,
+          "sill": 2.4
+        },
+        {
+          "type": "window",
+          "wall": "right",
+          "along": 1.1,
+          "width": 1.7,
+          "height": 1.12,
+          "sill": 2.4
+        }
+      ],
+      "position": {
+        "x": 0,
+        "y": 0,
+        "z": 7.4
+      },
+      "rotation": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      }
+    },
+    {
+      "type": "equipment",
+      "id": "cloison-bureaux-1",
+      "name": "Partition",
+      "kind": "cloison",
+      "position": {
+        "x": -6.85,
+        "y": 0,
+        "z": 7.8
+      },
+      "rotation": {
+        "x": 0,
+        "y": 1.5708,
+        "z": 0
+      }
+    },
+    {
+      "type": "equipment",
+      "id": "cloison-bureaux-2",
+      "name": "Partition",
+      "kind": "cloison",
+      "position": {
+        "x": -6.85,
+        "y": 0,
+        "z": 5.6
+      },
+      "rotation": {
+        "x": 0,
+        "y": 1.5708,
+        "z": 0
+      }
+    },
+    {
+      "type": "equipment",
+      "id": "cloison-reunion-1",
+      "name": "Partition",
+      "kind": "cloison",
+      "position": {
+        "x": 3.4,
+        "y": 0,
+        "z": 5.2
+      },
+      "rotation": {
+        "x": 0,
+        "y": 1.5708,
+        "z": 0
+      }
+    },
+    {
+      "type": "equipment",
+      "id": "cloison-reunion-2",
+      "name": "Partition",
+      "kind": "cloison",
+      "position": {
+        "x": 3.4,
+        "y": 0,
+        "z": 8.4
+      },
+      "rotation": {
+        "x": 0,
+        "y": 1.5708,
+        "z": 0
+      }
+    },
+    {
+      "type": "equipment",
+      "id": "bureau-1",
+      "name": "Desk",
+      "kind": "bureau",
+      "position": {
+        "x": -8.5,
+        "y": 0,
+        "z": 7.8
+      },
+      "rotation": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      }
+    },
+    {
+      "type": "equipment",
+      "id": "bureau-2",
+      "name": "Desk",
+      "kind": "bureau",
+      "position": {
+        "x": -5.2,
+        "y": 0,
+        "z": 7.8
+      },
+      "rotation": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      }
+    },
+    {
+      "type": "equipment",
+      "id": "bureau-3",
+      "name": "Desk",
+      "kind": "bureau",
+      "position": {
+        "x": -8.5,
+        "y": 0,
+        "z": 5.6
+      },
+      "rotation": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      }
+    },
+    {
+      "type": "equipment",
+      "id": "bureau-4",
+      "name": "Desk",
+      "kind": "bureau",
+      "position": {
+        "x": -5.2,
+        "y": 0,
+        "z": 5.6
+      },
+      "rotation": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      }
+    },
+    {
+      "type": "equipment",
+      "id": "chaise-1",
+      "name": "Chair",
+      "kind": "chaise",
+      "position": {
+        "x": -8.5,
+        "y": 0,
+        "z": 6.95
+      },
+      "rotation": {
+        "x": 0,
+        "y": 1.5708,
+        "z": 0
+      }
+    },
+    {
+      "type": "equipment",
+      "id": "chaise-2",
+      "name": "Chair",
+      "kind": "chaise",
+      "position": {
+        "x": -5.2,
+        "y": 0,
+        "z": 6.95
+      },
+      "rotation": {
+        "x": 0,
+        "y": 1.5708,
+        "z": 0
+      }
+    },
+    {
+      "type": "equipment",
+      "id": "chaise-3",
+      "name": "Chair",
+      "kind": "chaise",
+      "position": {
+        "x": -8.5,
+        "y": 0,
+        "z": 5.15
+      },
+      "rotation": {
+        "x": 0,
+        "y": 1.5708,
+        "z": 0
+      }
+    },
+    {
+      "type": "equipment",
+      "id": "chaise-4",
+      "name": "Chair",
+      "kind": "chaise",
+      "position": {
+        "x": -5.2,
+        "y": 0,
+        "z": 5.15
+      },
+      "rotation": {
+        "x": 0,
+        "y": 1.5708,
+        "z": 0
+      }
+    },
+    {
+      "type": "equipment",
+      "id": "ecran-1",
+      "name": "Screen",
+      "kind": "ecran",
+      "position": {
+        "x": -8.5,
+        "y": 0.76,
+        "z": 8
+      },
+      "rotation": {
+        "x": 0,
+        "y": -1.5708,
+        "z": 0
+      }
+    },
+    {
+      "type": "equipment",
+      "id": "ecran-2",
+      "name": "Screen",
+      "kind": "ecran",
+      "position": {
+        "x": -5.2,
+        "y": 0.76,
+        "z": 8
+      },
+      "rotation": {
+        "x": 0,
+        "y": -1.5708,
+        "z": 0
+      }
+    },
+    {
+      "type": "equipment",
+      "id": "ecran-3",
+      "name": "Screen",
+      "kind": "ecran",
+      "position": {
+        "x": -8.5,
+        "y": 0.76,
+        "z": 5.85
+      },
+      "rotation": {
+        "x": 0,
+        "y": -1.5708,
+        "z": 0
+      }
+    },
+    {
+      "type": "equipment",
+      "id": "ecran-4",
+      "name": "Screen",
+      "kind": "ecran",
+      "position": {
+        "x": -5.2,
+        "y": 0.76,
+        "z": 5.85
+      },
+      "rotation": {
+        "x": 0,
+        "y": -1.5708,
+        "z": 0
+      }
+    },
+    {
+      "type": "equipment",
+      "id": "table-reunion",
+      "name": "Meeting table",
+      "kind": "table",
+      "position": {
+        "x": 7.2,
+        "y": 0,
+        "z": 7
+      },
+      "rotation": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      }
+    },
+    {
+      "type": "equipment",
+      "id": "chaise-reunion-1",
+      "name": "Chair",
+      "kind": "chaise",
+      "position": {
+        "x": 5.8,
+        "y": 0,
+        "z": 7
+      },
+      "rotation": {
+        "x": 0,
+        "y": 3.1416,
+        "z": 0
+      }
+    },
+    {
+      "type": "equipment",
+      "id": "chaise-reunion-2",
+      "name": "Chair",
+      "kind": "chaise",
+      "position": {
+        "x": 8.6,
+        "y": 0,
+        "z": 7
+      },
+      "rotation": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      }
+    },
+    {
+      "type": "equipment",
+      "id": "chaise-reunion-3",
+      "name": "Chair",
+      "kind": "chaise",
+      "position": {
+        "x": 7.2,
+        "y": 0,
+        "z": 8.1
+      },
+      "rotation": {
+        "x": 0,
+        "y": -1.5708,
+        "z": 0
+      }
+    },
+    {
+      "type": "equipment",
+      "id": "chaise-reunion-4",
+      "name": "Chair",
+      "kind": "chaise",
+      "position": {
+        "x": 7.2,
+        "y": 0,
+        "z": 5.9
+      },
+      "rotation": {
+        "x": 0,
+        "y": 1.5708,
+        "z": 0
+      }
+    },
+    {
+      "type": "equipment",
+      "id": "tableau",
+      "name": "Whiteboard",
+      "kind": "tableau",
+      "position": {
+        "x": 11.2,
+        "y": 0,
+        "z": 7.4
+      },
+      "rotation": {
+        "x": 0,
+        "y": 1.5708,
+        "z": 0
+      }
+    },
+    {
+      "type": "equipment",
+      "id": "imprimante",
+      "name": "Printer",
+      "kind": "imprimante",
+      "position": {
+        "x": 10.5,
+        "y": 0,
+        "z": 5.3
+      },
+      "rotation": {
+        "x": 0,
+        "y": 1.5708,
+        "z": 0
+      }
+    },
+    {
+      "type": "equipment",
+      "id": "dossiers",
+      "name": "Filing cabinet",
+      "kind": "dossiers",
+      "position": {
+        "x": 10.6,
+        "y": 0,
+        "z": 6.2
+      },
+      "rotation": {
+        "x": 0,
+        "y": 1.5708,
+        "z": 0
+      }
+    },
+    {
+      "type": "equipment",
+      "id": "plante-reunion",
+      "name": "Plant",
+      "kind": "plante",
+      "position": {
+        "x": 10.3,
+        "y": 0,
+        "z": 8.8
+      },
+      "rotation": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      }
+    },
+    {
+      "type": "equipment",
+      "id": "plante-accueil",
+      "name": "Plant",
+      "kind": "plante",
+      "position": {
+        "x": -10.4,
+        "y": 0,
+        "z": 5
+      },
+      "rotation": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      }
+    },
+    {
+      "type": "equipment",
+      "id": "casiers",
+      "name": "Lockers",
+      "kind": "casiers",
+      "position": {
+        "x": -10.9,
+        "y": 0,
+        "z": 8.7
+      },
+      "rotation": {
+        "x": 0,
+        "y": 1.5708,
+        "z": 0
+      }
+    },
+    {
+      "type": "equipment",
+      "id": "cafe",
+      "name": "Coffee machine",
+      "kind": "cafe",
+      "position": {
+        "x": 10.6,
+        "y": 0,
+        "z": 9
+      },
+      "rotation": {
+        "x": 0,
+        "y": 3.1416,
+        "z": 0
+      }
+    },
+    {
+      "type": "equipment",
+      "id": "extincteur",
+      "name": "Extinguisher",
+      "kind": "extincteur",
+      "position": {
+        "x": 1.8,
+        "y": 0,
+        "z": 9.2
+      },
+      "rotation": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      }
+    },
+    {
+      "type": "agent",
+      "id": "agent-bureau",
+      "name": "Office agent",
+      "skin": "claire",
+      "outfit": "chemise",
+      "hair": "chignon",
+      "hairColor": "chatain",
+      "corpulence": "mince",
+      "position": {
+        "x": -5.2,
+        "y": 0,
+        "z": 6.2
+      },
+      "rotation": {
+        "x": 0,
+        "y": 1.5708,
+        "z": 0
+      },
+      "behaviours": [
+        {
+          "type": "habits",
+          "name": "Office life",
+          "pause": [
+            6,
+            12
+          ],
+          "gestures": [
+            {
+              "act": "go",
+              "to": {
+                "x": -5.2,
+                "z": 6.95
+              },
+              "then": {
+                "animation": "assis"
+              },
+              "name": "Sits and types"
+            },
+            {
+              "act": "go",
+              "to": {
+                "x": 9.4,
+                "z": 8.5
+              },
+              "then": {
+                "animation": "cafe"
+              },
+              "name": "Has a coffee"
+            },
+            {
+              "act": "play",
+              "animation": "repos",
+              "name": "Waits"
+            }
+          ]
+        },
+        {
+          "type": "reaction",
+          "name": "Afraid of cars",
+          "sees": {
+            "who": "vehicle",
+            "kinds": [
+              "voiture"
+            ],
+            "distance": 6
+          },
+          "animation": "peur",
+          "duration": 5,
+          "cooldown": 8
+        }
+      ]
+    },
+    {
+      "type": "cargo",
+      "id": "carton-bureau",
+      "name": "Box",
+      "kind": "carton",
+      "position": {
+        "x": -8.2,
+        "y": 0.78,
+        "z": 7.75
+      },
+      "rotation": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      }
+    },
+    {
+      "type": "equipment",
+      "id": "presse",
+      "name": "Press",
+      "kind": "presse",
+      "position": {
+        "x": -8.4,
+        "y": 0,
+        "z": -7.4
+      },
+      "rotation": {
+        "x": 0,
+        "y": 3.1416,
+        "z": 0
+      }
+    },
+    {
+      "type": "equipment",
+      "id": "tour",
+      "name": "Lathe",
+      "kind": "tour",
+      "position": {
+        "x": -8.4,
+        "y": 0,
+        "z": -5
+      },
+      "rotation": {
+        "x": 0,
+        "y": 3.1416,
+        "z": 0
+      }
+    },
+    {
+      "type": "equipment",
+      "id": "fraiseuse",
+      "name": "Mill",
+      "kind": "fraiseuse",
+      "position": {
+        "x": -8.4,
+        "y": 0,
+        "z": -2.6
+      },
+      "rotation": {
+        "x": 0,
+        "y": 3.1416,
+        "z": 0
+      }
+    },
+    {
+      "type": "equipment",
+      "id": "soudure",
+      "name": "Welding station",
+      "kind": "soudure",
+      "position": {
+        "x": -8.4,
+        "y": 0,
+        "z": -0.2
+      },
+      "rotation": {
+        "x": 0,
+        "y": 3.1416,
+        "z": 0
+      }
+    },
+    {
+      "type": "equipment",
+      "id": "robot",
+      "name": "Robot",
+      "kind": "robot",
+      "position": {
+        "x": 0,
+        "y": 1.06,
+        "z": -12.6
+      },
+      "rotation": {
+        "x": 0,
+        "y": -1.5708,
+        "z": 0
+      }
+    },
+    {
+      "type": "equipment",
+      "id": "convoyeur",
+      "name": "Conveyor",
+      "kind": "convoyeur",
+      "position": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "rotation": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "transferTo": "rack-1",
+      "path": [
+        {
+          "x": 0,
+          "y": 0.75,
+          "z": -9.5
+        },
+        {
+          "x": -10.6,
+          "y": 2.7,
+          "z": -9.5
+        },
+        {
+          "x": -10.6,
+          "y": 2.7,
+          "z": 3.25
+        },
+        {
+          "x": 11.2,
+          "y": 2.7,
+          "z": 3.25
+        },
+        {
+          "x": 11.2,
+          "y": 2.7,
+          "z": -2.2
+        },
+        {
+          "x": 9.35,
+          "y": 1.85,
+          "z": -2.2
+        }
+      ]
+    },
+    {
+      "type": "cargo",
+      "id": "carton-tapis-1",
+      "name": "Belt box",
+      "kind": "carton",
+      "aboard": "convoyeur",
+      "position": {
+        "x": -1,
+        "y": 0,
+        "z": -4
+      },
+      "rotation": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      }
+    },
+    {
+      "type": "cargo",
+      "id": "carton-tapis-2",
+      "name": "Belt box 2",
+      "kind": "carton",
+      "aboard": "convoyeur",
+      "position": {
+        "x": -1,
+        "y": 0,
+        "z": -4
+      },
+      "rotation": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      }
+    },
+    {
+      "type": "cargo",
+      "id": "carton-tapis-3",
+      "name": "Belt box 3",
+      "kind": "carton",
+      "aboard": "convoyeur",
+      "position": {
+        "x": -1,
+        "y": 0,
+        "z": -4
+      },
+      "rotation": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      }
+    },
+    {
+      "type": "equipment",
+      "id": "poste-1",
+      "name": "Assembly station",
+      "kind": "poste",
+      "position": {
+        "x": 1.6,
+        "y": 0,
+        "z": -4.6
+      },
+      "rotation": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      }
+    },
+    {
+      "type": "equipment",
+      "id": "poste-2",
+      "name": "Assembly station",
+      "kind": "poste",
+      "position": {
+        "x": 1.6,
+        "y": 0,
+        "z": -2.2
+      },
+      "rotation": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      }
+    },
+    {
+      "type": "equipment",
+      "id": "poste-3",
+      "name": "Assembly station",
+      "kind": "poste",
+      "position": {
+        "x": 1.6,
+        "y": 0,
+        "z": 0.4
+      },
+      "rotation": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      }
+    },
+    {
+      "type": "equipment",
+      "id": "cabine",
+      "name": "Paint booth",
+      "kind": "cabine",
+      "position": {
+        "x": 8.5,
+        "y": 0,
+        "z": -6.2
+      },
+      "rotation": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      }
+    },
+    {
+      "type": "equipment",
+      "id": "rack-1",
+      "name": "Stock rack",
+      "kind": "rack",
+      "width": 5.4,
+      "floors": 6,
+      "position": {
+        "x": 8.2,
+        "y": 0,
+        "z": -2.2
+      },
+      "rotation": {
+        "x": 0,
+        "y": -1.5708,
+        "z": 0
+      }
+    },
+    {
+      "type": "equipment",
+      "id": "rack-2",
+      "name": "Stock rack 2",
+      "kind": "rack",
+      "width": 3.6,
+      "floors": 6,
+      "position": {
+        "x": 8.2,
+        "y": 0,
+        "z": 1.9
+      },
+      "rotation": {
+        "x": 0,
+        "y": -1.5708,
+        "z": 0
+      }
+    },
+    {
+      "type": "equipment",
+      "id": "ligne",
+      "name": "Floor line",
+      "kind": "ligne",
+      "position": {
+        "x": -3.6,
+        "y": 0,
+        "z": -2
+      },
+      "rotation": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      }
+    },
+    {
+      "type": "equipment",
+      "id": "reception",
+      "name": "Receiving area",
+      "kind": "reception",
+      "position": {
+        "x": -4,
+        "y": 0,
+        "z": -8.2
+      },
+      "rotation": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      }
+    },
+    {
+      "type": "equipment",
+      "id": "armoire",
+      "name": "Electrical cabinet",
+      "kind": "armoire",
+      "position": {
+        "x": -11.1,
+        "y": 0,
+        "z": -8.2
+      },
+      "rotation": {
+        "x": 0,
+        "y": 1.5708,
+        "z": 0
+      }
+    },
+    {
+      "type": "equipment",
+      "id": "compresseur",
+      "name": "Compressor",
+      "kind": "compresseur",
+      "position": {
+        "x": -11,
+        "y": 0,
+        "z": -5.4
+      },
+      "rotation": {
+        "x": 0,
+        "y": 1.5708,
+        "z": 0
+      }
+    },
+    {
+      "type": "equipment",
+      "id": "tuyaux",
+      "name": "Pipes",
+      "kind": "tuyaux",
+      "position": {
+        "x": -11.4,
+        "y": 0,
+        "z": -1
+      },
+      "rotation": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      }
+    },
+    {
+      "type": "equipment",
+      "id": "issue",
+      "name": "Emergency exit",
+      "kind": "issue",
+      "position": {
+        "x": 2.4,
+        "y": 0,
+        "z": -9.3
+      },
+      "rotation": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      }
+    },
+    {
+      "type": "equipment",
+      "id": "barriere",
+      "name": "Barrier",
+      "kind": "barriere",
+      "position": {
+        "x": 5.2,
+        "y": 0,
+        "z": -8.2
+      },
+      "rotation": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      }
+    },
+    {
+      "type": "equipment",
+      "id": "quai",
+      "name": "Loading dock",
+      "kind": "quai",
+      "position": {
+        "x": 0,
+        "y": 0,
+        "z": -11.9
+      },
+      "rotation": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      }
+    },
+    {
+      "type": "cargo",
+      "id": "carton-quai-1",
+      "name": "Box",
+      "kind": "carton",
+      "position": {
+        "x": 0.55,
+        "y": 1.06,
+        "z": -12.9
+      },
+      "rotation": {
+        "x": 0,
+        "y": 0.2,
+        "z": 0
+      }
+    },
+    {
+      "type": "cargo",
+      "id": "carton-quai-2",
+      "name": "Box",
+      "kind": "carton",
+      "position": {
+        "x": -0.55,
+        "y": 1.06,
+        "z": -12.85
+      },
+      "rotation": {
+        "x": 0,
+        "y": -0.3,
+        "z": 0
+      }
+    },
+    {
+      "type": "cargo",
+      "id": "carton-quai-3",
+      "name": "Box",
+      "kind": "carton",
+      "position": {
+        "x": 0,
+        "y": 1.06,
+        "z": -12.15
+      },
+      "rotation": {
+        "x": 0,
+        "y": 0.4,
+        "z": 0
+      }
+    },
+    {
+      "type": "cargo",
+      "id": "palette-reception",
+      "name": "Pallet",
+      "kind": "palette",
+      "position": {
+        "x": -4,
+        "y": 0,
+        "z": -8.2
+      },
+      "rotation": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      }
+    },
+    {
+      "type": "cargo",
+      "id": "palette-rack-1",
+      "name": "Pallet",
+      "kind": "palette",
+      "position": {
+        "x": 6.9,
+        "y": 0,
+        "z": -3.4
+      },
+      "rotation": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      }
+    },
+    {
+      "type": "cargo",
+      "id": "palette-rack-2",
+      "name": "Pallet",
+      "kind": "palette",
+      "position": {
+        "x": 6.9,
+        "y": 0,
+        "z": 1.9
+      },
+      "rotation": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      }
+    },
+    {
+      "type": "cargo",
+      "id": "bac-atelier",
+      "name": "Bin",
+      "kind": "bac",
+      "position": {
+        "x": 1.2,
+        "y": 0,
+        "z": -6.6
+      },
+      "rotation": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      }
+    },
+    {
+      "type": "cargo",
+      "id": "bac-reception",
+      "name": "Bin",
+      "kind": "bac",
+      "position": {
+        "x": -5.4,
+        "y": 0,
+        "z": -6.6
+      },
+      "rotation": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      }
+    },
+    {
+      "type": "cargo",
+      "id": "carton-reception-1",
+      "name": "Box",
+      "kind": "carton",
+      "position": {
+        "x": -5.6,
+        "y": 0,
+        "z": -8.2
+      },
+      "rotation": {
+        "x": 0,
+        "y": 0.4,
+        "z": 0
+      }
+    },
+    {
+      "type": "cargo",
+      "id": "carton-reception-2",
+      "name": "Box",
+      "kind": "carton",
+      "position": {
+        "x": -2.4,
+        "y": 0,
+        "z": -8.2
+      },
+      "rotation": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      }
+    },
+    {
+      "type": "agent",
+      "id": "agent-atelier",
+      "name": "Workshop agent",
+      "skin": "brune",
+      "outfit": "visible",
+      "hair": "court",
+      "hairColor": "noir",
+      "corpulence": "forte",
+      "position": {
+        "x": -6.3,
+        "y": 0,
+        "z": -5
+      },
+      "rotation": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "behaviours": [
+        {
+          "type": "reaction",
+          "name": "Afraid of helicopters",
+          "sees": {
+            "who": "vehicle",
+            "kinds": [
+              "helicoptere"
+            ],
+            "distance": 16
+          },
+          "animation": "peur",
+          "duration": 5,
+          "flee": true,
+          "cooldown": 7
+        },
+        {
+          "type": "reaction",
+          "name": "Waves at people nearby",
+          "sees": {
+            "who": "agent",
+            "distance": 7
+          },
+          "animation": "salut",
+          "duration": 5,
+          "cooldown": 9
+        },
+        {
+          "type": "habits",
+          "name": "At the station",
+          "pause": [
+            8,
+            16
+          ],
+          "gestures": [
+            {
+              "act": "play",
+              "animation": "repos",
+              "name": "Relaxes"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "vegetation",
+      "id": "arbre-gauche",
+      "name": "Tree",
+      "kind": "arbre",
+      "position": {
+        "x": -17,
+        "y": 0,
+        "z": 8
+      },
+      "rotation": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      }
+    },
+    {
+      "type": "vegetation",
+      "id": "arbre-droit",
+      "name": "Tree",
+      "kind": "arbre",
+      "position": {
+        "x": 17,
+        "y": 0,
+        "z": -2
+      },
+      "rotation": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      }
+    },
+    {
+      "type": "vegetation",
+      "id": "sapin",
+      "name": "Fir",
+      "kind": "sapin",
+      "position": {
+        "x": 17,
+        "y": 0,
+        "z": 8
+      },
+      "rotation": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      }
+    },
+    {
+      "type": "vegetation",
+      "id": "arbuste",
+      "name": "Shrub",
+      "kind": "arbuste",
+      "position": {
+        "x": 14,
+        "y": 0,
+        "z": 12
+      },
+      "rotation": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      }
+    },
+    {
+      "type": "vegetation",
+      "id": "haie",
+      "name": "Hedge",
+      "kind": "haie",
+      "position": {
+        "x": 18,
+        "y": 0,
+        "z": 2
+      },
+      "rotation": {
+        "x": 0,
+        "y": 1.5708,
+        "z": 0
+      }
+    },
+    {
+      "type": "vegetation",
+      "id": "fleurs",
+      "name": "Flower bed",
+      "kind": "fleurs",
+      "position": {
+        "x": 14.5,
+        "y": 0,
+        "z": 11
+      },
+      "rotation": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      }
+    },
+    {
+      "type": "vegetation",
+      "id": "plante-pot",
+      "name": "Potted plant",
+      "kind": "pot",
+      "position": {
+        "x": 2.2,
+        "y": 0,
+        "z": 8.5
+      },
+      "rotation": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      }
+    },
+    {
+      "type": "vegetation",
+      "id": "chene",
+      "name": "Oak",
+      "kind": "chene",
+      "position": {
+        "x": 27,
+        "y": 0,
+        "z": -20
+      },
+      "rotation": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      }
+    },
+    {
+      "type": "vegetation",
+      "id": "bouleau",
+      "name": "Birch",
+      "kind": "bouleau",
+      "position": {
+        "x": 27,
+        "y": 0,
+        "z": -15.6
+      },
+      "rotation": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      }
+    },
+    {
+      "type": "vegetation",
+      "id": "saule",
+      "name": "Weeping willow",
+      "kind": "saule",
+      "position": {
+        "x": 27,
+        "y": 0,
+        "z": -11.2
+      },
+      "rotation": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      }
+    },
+    {
+      "type": "vegetation",
+      "id": "pin",
+      "name": "Pine",
+      "kind": "pin",
+      "position": {
+        "x": 27,
+        "y": 0,
+        "z": -6.8
+      },
+      "rotation": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      }
+    },
+    {
+      "type": "vegetation",
+      "id": "cerisier",
+      "name": "Cherry",
+      "kind": "cerisier",
+      "position": {
+        "x": 27,
+        "y": 0,
+        "z": -2.4
+      },
+      "rotation": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      }
+    },
+    {
+      "type": "vegetation",
+      "id": "erable",
+      "name": "Maple",
+      "kind": "erable",
+      "position": {
+        "x": 27,
+        "y": 0,
+        "z": 2
+      },
+      "rotation": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      }
+    },
+    {
+      "type": "vegetation",
+      "id": "olivier",
+      "name": "Olive",
+      "kind": "olivier",
+      "position": {
+        "x": 27,
+        "y": 0,
+        "z": 6.4
+      },
+      "rotation": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      }
+    },
+    {
+      "type": "vegetation",
+      "id": "cypres",
+      "name": "Cypress",
+      "kind": "cypres",
+      "position": {
+        "x": 27,
+        "y": 0,
+        "z": 10.8
+      },
+      "rotation": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      }
+    },
+    {
+      "type": "vegetation",
+      "id": "baobab",
+      "name": "Baobab",
+      "kind": "baobab",
+      "position": {
+        "x": 27,
+        "y": 0,
+        "z": 15.2
+      },
+      "rotation": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      }
+    },
+    {
+      "type": "vegetation",
+      "id": "palmier",
+      "name": "Palm",
+      "kind": "palmier",
+      "position": {
+        "x": 27,
+        "y": 0,
+        "z": 19.6
+      },
+      "rotation": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      }
+    },
+    {
+      "type": "bird",
+      "id": "mouette",
+      "name": "Gull",
+      "kind": "mouette",
+      "position": {
+        "x": 24.4,
+        "y": 3.2,
+        "z": -20
+      },
+      "rotation": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "behaviours": [
+        {
+          "type": "habits",
+          "name": "Tree to tree",
+          "pause": [
+            2,
+            5
+          ],
+          "gestures": [
+            {
+              "act": "tree",
+              "name": "Changes tree"
+            }
+          ]
+        },
+        {
+          "type": "habits",
+          "name": "Towards the factory",
+          "pause": [
+            14,
+            24
+          ],
+          "gestures": [
+            {
+              "act": "factory",
+              "name": "Approaches the factory"
+            }
+          ]
+        },
+        {
+          "type": "reaction",
+          "name": "Afraid of agents",
+          "sees": {
+            "who": "agent",
+            "distance": 8
+          },
+          "animation": "vol",
+          "duration": 5,
+          "flee": true,
+          "cooldown": 6
+        }
+      ]
+    },
+    {
+      "type": "bird",
+      "id": "corbeau",
+      "name": "Crow",
+      "kind": "corbeau",
+      "position": {
+        "x": 24.4,
+        "y": 3.2,
+        "z": -15.6
+      },
+      "rotation": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "behaviours": [
+        {
+          "type": "habits",
+          "name": "Tree to tree",
+          "pause": [
+            2,
+            5
+          ],
+          "gestures": [
+            {
+              "act": "tree",
+              "name": "Changes tree"
+            }
+          ]
+        },
+        {
+          "type": "habits",
+          "name": "Towards the factory",
+          "pause": [
+            14,
+            24
+          ],
+          "gestures": [
+            {
+              "act": "factory",
+              "name": "Approaches the factory"
+            }
+          ]
+        },
+        {
+          "type": "reaction",
+          "name": "Afraid of agents",
+          "sees": {
+            "who": "agent",
+            "distance": 8
+          },
+          "animation": "vol",
+          "duration": 5,
+          "flee": true,
+          "cooldown": 6
+        }
+      ]
+    },
+    {
+      "type": "bird",
+      "id": "pigeon",
+      "name": "Pigeon",
+      "kind": "pigeon",
+      "position": {
+        "x": 24.4,
+        "y": 3.2,
+        "z": -11.2
+      },
+      "rotation": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "behaviours": [
+        {
+          "type": "habits",
+          "name": "Tree to tree",
+          "pause": [
+            2,
+            5
+          ],
+          "gestures": [
+            {
+              "act": "tree",
+              "name": "Changes tree"
+            }
+          ]
+        },
+        {
+          "type": "habits",
+          "name": "Towards the factory",
+          "pause": [
+            14,
+            24
+          ],
+          "gestures": [
+            {
+              "act": "factory",
+              "name": "Approaches the factory"
+            }
+          ]
+        },
+        {
+          "type": "reaction",
+          "name": "Afraid of agents",
+          "sees": {
+            "who": "agent",
+            "distance": 8
+          },
+          "animation": "vol",
+          "duration": 5,
+          "flee": true,
+          "cooldown": 6
+        }
+      ]
+    },
+    {
+      "type": "bird",
+      "id": "moineau",
+      "name": "Sparrow",
+      "kind": "moineau",
+      "position": {
+        "x": 24.4,
+        "y": 3.2,
+        "z": -6.8
+      },
+      "rotation": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "behaviours": [
+        {
+          "type": "habits",
+          "name": "Tree to tree",
+          "pause": [
+            2,
+            5
+          ],
+          "gestures": [
+            {
+              "act": "tree",
+              "name": "Changes tree"
+            }
+          ]
+        },
+        {
+          "type": "habits",
+          "name": "Towards the factory",
+          "pause": [
+            14,
+            24
+          ],
+          "gestures": [
+            {
+              "act": "factory",
+              "name": "Approaches the factory"
+            }
+          ]
+        },
+        {
+          "type": "reaction",
+          "name": "Afraid of agents",
+          "sees": {
+            "who": "agent",
+            "distance": 8
+          },
+          "animation": "vol",
+          "duration": 5,
+          "flee": true,
+          "cooldown": 6
+        }
+      ]
+    },
+    {
+      "type": "bird",
+      "id": "merle",
+      "name": "Blackbird",
+      "kind": "merle",
+      "position": {
+        "x": 24.4,
+        "y": 3.2,
+        "z": -2.4
+      },
+      "rotation": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "behaviours": [
+        {
+          "type": "habits",
+          "name": "Tree to tree",
+          "pause": [
+            2,
+            5
+          ],
+          "gestures": [
+            {
+              "act": "tree",
+              "name": "Changes tree"
+            }
+          ]
+        },
+        {
+          "type": "habits",
+          "name": "Towards the factory",
+          "pause": [
+            14,
+            24
+          ],
+          "gestures": [
+            {
+              "act": "factory",
+              "name": "Approaches the factory"
+            }
+          ]
+        },
+        {
+          "type": "reaction",
+          "name": "Afraid of agents",
+          "sees": {
+            "who": "agent",
+            "distance": 8
+          },
+          "animation": "vol",
+          "duration": 5,
+          "flee": true,
+          "cooldown": 6
+        }
+      ]
+    },
+    {
+      "type": "bird",
+      "id": "mesange",
+      "name": "Tit",
+      "kind": "mesange",
+      "position": {
+        "x": 24.4,
+        "y": 3.2,
+        "z": 2
+      },
+      "rotation": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "behaviours": [
+        {
+          "type": "habits",
+          "name": "Tree to tree",
+          "pause": [
+            2,
+            5
+          ],
+          "gestures": [
+            {
+              "act": "tree",
+              "name": "Changes tree"
+            }
+          ]
+        },
+        {
+          "type": "habits",
+          "name": "Towards the factory",
+          "pause": [
+            14,
+            24
+          ],
+          "gestures": [
+            {
+              "act": "factory",
+              "name": "Approaches the factory"
+            }
+          ]
+        },
+        {
+          "type": "reaction",
+          "name": "Afraid of agents",
+          "sees": {
+            "who": "agent",
+            "distance": 8
+          },
+          "animation": "vol",
+          "duration": 5,
+          "flee": true,
+          "cooldown": 6
+        }
+      ]
+    },
+    {
+      "type": "bird",
+      "id": "rouge-gorge",
+      "name": "Robin",
+      "kind": "rouge-gorge",
+      "position": {
+        "x": 24.4,
+        "y": 3.2,
+        "z": 6.4
+      },
+      "rotation": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "behaviours": [
+        {
+          "type": "habits",
+          "name": "Tree to tree",
+          "pause": [
+            2,
+            5
+          ],
+          "gestures": [
+            {
+              "act": "tree",
+              "name": "Changes tree"
+            }
+          ]
+        },
+        {
+          "type": "habits",
+          "name": "Towards the factory",
+          "pause": [
+            14,
+            24
+          ],
+          "gestures": [
+            {
+              "act": "factory",
+              "name": "Approaches the factory"
+            }
+          ]
+        },
+        {
+          "type": "reaction",
+          "name": "Afraid of agents",
+          "sees": {
+            "who": "agent",
+            "distance": 8
+          },
+          "animation": "vol",
+          "duration": 5,
+          "flee": true,
+          "cooldown": 6
+        }
+      ]
+    },
+    {
+      "type": "bird",
+      "id": "hirondelle",
+      "name": "Swallow",
+      "kind": "hirondelle",
+      "position": {
+        "x": 24.4,
+        "y": 3.2,
+        "z": 10.8
+      },
+      "rotation": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "behaviours": [
+        {
+          "type": "habits",
+          "name": "Tree to tree",
+          "pause": [
+            2,
+            5
+          ],
+          "gestures": [
+            {
+              "act": "tree",
+              "name": "Changes tree"
+            }
+          ]
+        },
+        {
+          "type": "habits",
+          "name": "Towards the factory",
+          "pause": [
+            14,
+            24
+          ],
+          "gestures": [
+            {
+              "act": "factory",
+              "name": "Approaches the factory"
+            }
+          ]
+        },
+        {
+          "type": "reaction",
+          "name": "Afraid of agents",
+          "sees": {
+            "who": "agent",
+            "distance": 8
+          },
+          "animation": "vol",
+          "duration": 5,
+          "flee": true,
+          "cooldown": 6
+        }
+      ]
+    },
+    {
+      "type": "bird",
+      "id": "pie",
+      "name": "Magpie",
+      "kind": "pie",
+      "position": {
+        "x": 24.4,
+        "y": 3.2,
+        "z": 15.2
+      },
+      "rotation": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "behaviours": [
+        {
+          "type": "habits",
+          "name": "Tree to tree",
+          "pause": [
+            2,
+            5
+          ],
+          "gestures": [
+            {
+              "act": "tree",
+              "name": "Changes tree"
+            }
+          ]
+        },
+        {
+          "type": "habits",
+          "name": "Towards the factory",
+          "pause": [
+            14,
+            24
+          ],
+          "gestures": [
+            {
+              "act": "factory",
+              "name": "Approaches the factory"
+            }
+          ]
+        },
+        {
+          "type": "reaction",
+          "name": "Afraid of agents",
+          "sees": {
+            "who": "agent",
+            "distance": 8
+          },
+          "animation": "vol",
+          "duration": 5,
+          "flee": true,
+          "cooldown": 6
+        }
+      ]
+    },
+    {
+      "type": "bird",
+      "id": "canard",
+      "name": "Duck",
+      "kind": "canard",
+      "position": {
+        "x": 24.4,
+        "y": 3.2,
+        "z": 19.6
+      },
+      "rotation": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "behaviours": [
+        {
+          "type": "habits",
+          "name": "Tree to tree",
+          "pause": [
+            2,
+            5
+          ],
+          "gestures": [
+            {
+              "act": "tree",
+              "name": "Changes tree"
+            }
+          ]
+        },
+        {
+          "type": "habits",
+          "name": "Towards the factory",
+          "pause": [
+            14,
+            24
+          ],
+          "gestures": [
+            {
+              "act": "factory",
+              "name": "Approaches the factory"
+            }
+          ]
+        },
+        {
+          "type": "reaction",
+          "name": "Afraid of agents",
+          "sees": {
+            "who": "agent",
+            "distance": 8
+          },
+          "animation": "vol",
+          "duration": 5,
+          "flee": true,
+          "cooldown": 6
+        }
+      ]
+    },
+    {
+      "type": "vehicle",
+      "id": "camion",
+      "name": "Truck",
+      "kind": "camion",
+      "look": "atelier",
+      "position": {
+        "x": 0,
+        "y": 0,
+        "z": -18.3
+      },
+      "rotation": {
+        "x": 0,
+        "y": -1.5708,
+        "z": 0
+      }
+    },
+    {
+      "type": "vehicle",
+      "id": "helicoptere",
+      "name": "Helicopter",
+      "kind": "helicoptere",
+      "look": "secours",
+      "position": {
+        "x": -25,
+        "y": 0,
+        "z": 11
+      },
+      "rotation": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      }
+    },
+    {
+      "type": "vehicle",
+      "id": "voiture",
+      "name": "Car",
+      "kind": "voiture",
+      "look": "nuit",
+      "position": {
+        "x": -16.75,
+        "y": 0,
+        "z": 15.7
+      },
+      "rotation": {
+        "x": 0,
+        "y": 1.5708,
+        "z": 0
+      }
+    },
+    {
+      "type": "vehicle",
+      "id": "voiture-2",
+      "name": "Car 2",
+      "kind": "voiture",
+      "look": "foret",
+      "position": {
+        "x": -14.25,
+        "y": 0,
+        "z": 15.7
+      },
+      "rotation": {
+        "x": 0,
+        "y": 1.5708,
+        "z": 0
+      }
+    },
+    {
+      "type": "vehicle",
+      "id": "voiture-3",
+      "name": "Car 3",
+      "kind": "voiture",
+      "look": "argent",
+      "position": {
+        "x": -11.75,
+        "y": 0,
+        "z": 15.7
+      },
+      "rotation": {
+        "x": 0,
+        "y": 1.5708,
+        "z": 0
+      }
+    },
+    {
+      "type": "vehicle",
+      "id": "voiture-4",
+      "name": "Car 4",
+      "kind": "voiture",
+      "look": "creme",
+      "position": {
+        "x": -9.25,
+        "y": 0,
+        "z": 15.7
+      },
+      "rotation": {
+        "x": 0,
+        "y": 1.5708,
+        "z": 0
+      }
+    },
+    {
+      "type": "vehicle",
+      "id": "voiture-5",
+      "name": "Car 5",
+      "kind": "voiture",
+      "look": "lagon",
+      "position": {
+        "x": -16.75,
+        "y": 0,
+        "z": 21.3
+      },
+      "rotation": {
+        "x": 0,
+        "y": -1.5708,
+        "z": 0
+      }
+    },
+    {
+      "type": "vehicle",
+      "id": "voiture-6",
+      "name": "Car 6",
+      "kind": "voiture",
+      "look": "noir",
+      "position": {
+        "x": -14.25,
+        "y": 0,
+        "z": 21.3
+      },
+      "rotation": {
+        "x": 0,
+        "y": -1.5708,
+        "z": 0
+      }
+    },
+    {
+      "type": "vehicle",
+      "id": "voiture-7",
+      "name": "Car 7",
+      "kind": "voiture",
+      "look": "livraison",
+      "position": {
+        "x": -11.75,
+        "y": 0,
+        "z": 21.3
+      },
+      "rotation": {
+        "x": 0,
+        "y": -1.5708,
+        "z": 0
+      }
+    },
+    {
+      "type": "vehicle",
+      "id": "transpalette",
+      "name": "Pallet jack",
+      "kind": "transpalette",
+      "look": "livraison",
+      "position": {
+        "x": 5.5,
+        "y": 0,
+        "z": 12.2
+      },
+      "rotation": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      }
+    },
+    {
+      "type": "vehicle",
+      "id": "chariot",
+      "name": "Forklift",
+      "kind": "chariot",
+      "look": "chantier",
+      "position": {
+        "x": 8,
+        "y": 0,
+        "z": 12.2
+      },
+      "rotation": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      }
+    },
+    {
+      "type": "cargo",
+      "id": "stock-palette-1",
+      "name": "Pallet",
+      "kind": "palette",
+      "position": {
+        "x": -27.5,
+        "y": 0,
+        "z": -6
+      },
+      "rotation": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      }
+    },
+    {
+      "type": "cargo",
+      "id": "stock-palette-2",
+      "name": "Pallet",
+      "kind": "palette",
+      "position": {
+        "x": -25.8,
+        "y": 0,
+        "z": -6
+      },
+      "rotation": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      }
+    },
+    {
+      "type": "cargo",
+      "id": "stock-palette-3",
+      "name": "Pallet",
+      "kind": "palette",
+      "position": {
+        "x": -24.1,
+        "y": 0,
+        "z": -6
+      },
+      "rotation": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      }
+    },
+    {
+      "type": "cargo",
+      "id": "stock-palette-4",
+      "name": "Pallet",
+      "kind": "palette",
+      "position": {
+        "x": -22.4,
+        "y": 0,
+        "z": -6
+      },
+      "rotation": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      }
+    },
+    {
+      "type": "cargo",
+      "id": "stock-palette-5",
+      "name": "Pallet",
+      "kind": "palette",
+      "position": {
+        "x": -20.7,
+        "y": 0,
+        "z": -6
+      },
+      "rotation": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      }
+    },
+    {
+      "type": "cargo",
+      "id": "stock-palette-6",
+      "name": "Pallet",
+      "kind": "palette",
+      "position": {
+        "x": -19,
+        "y": 0,
+        "z": -6
+      },
+      "rotation": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      }
+    },
+    {
+      "type": "cargo",
+      "id": "stock-carton-1",
+      "name": "Box",
+      "kind": "carton",
+      "position": {
+        "x": -27.5,
+        "y": 0.18,
+        "z": -6
+      },
+      "rotation": {
+        "x": 0,
+        "y": 0.2,
+        "z": 0
+      }
+    },
+    {
+      "type": "cargo",
+      "id": "stock-carton-2",
+      "name": "Box",
+      "kind": "carton",
+      "position": {
+        "x": -27.5,
+        "y": 0.58,
+        "z": -6
+      },
+      "rotation": {
+        "x": 0,
+        "y": -0.3,
+        "z": 0
+      }
+    },
+    {
+      "type": "cargo",
+      "id": "stock-carton-3",
+      "name": "Box",
+      "kind": "carton",
+      "position": {
+        "x": -24.1,
+        "y": 0.18,
+        "z": -6
+      },
+      "rotation": {
+        "x": 0,
+        "y": 0.4,
+        "z": 0
+      }
+    },
+    {
+      "type": "cargo",
+      "id": "stock-carton-4",
+      "name": "Box",
+      "kind": "carton",
+      "position": {
+        "x": -20.7,
+        "y": 0.18,
+        "z": -6
+      },
+      "rotation": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      }
+    },
+    {
+      "type": "cargo",
+      "id": "stock-carton-5",
+      "name": "Box",
+      "kind": "carton",
+      "position": {
+        "x": -23.2,
+        "y": 0,
+        "z": -1.8
+      },
+      "rotation": {
+        "x": 0,
+        "y": 0.6,
+        "z": 0
+      }
+    },
+    {
+      "type": "cargo",
+      "id": "stock-carton-6",
+      "name": "Box",
+      "kind": "carton",
+      "position": {
+        "x": -21.6,
+        "y": 0,
+        "z": -1.8
+      },
+      "rotation": {
+        "x": 0,
+        "y": -0.4,
+        "z": 0
+      }
+    },
+    {
+      "type": "cargo",
+      "id": "stock-tonneau-1",
+      "name": "Barrel",
+      "kind": "tonneau",
+      "position": {
+        "x": -27.4,
+        "y": 0,
+        "z": -3.7
+      },
+      "rotation": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      }
+    },
+    {
+      "type": "cargo",
+      "id": "stock-tonneau-2",
+      "name": "Barrel",
+      "kind": "tonneau",
+      "position": {
+        "x": -26.6,
+        "y": 0,
+        "z": -3.7
+      },
+      "rotation": {
+        "x": 0,
+        "y": 0.4,
+        "z": 0
+      }
+    },
+    {
+      "type": "cargo",
+      "id": "stock-tonneau-3",
+      "name": "Barrel",
+      "kind": "tonneau",
+      "position": {
+        "x": -25.8,
+        "y": 0,
+        "z": -3.7
+      },
+      "rotation": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      }
+    },
+    {
+      "type": "cargo",
+      "id": "stock-tonneau-4",
+      "name": "Barrel",
+      "kind": "tonneau",
+      "position": {
+        "x": -25,
+        "y": 0,
+        "z": -3.7
+      },
+      "rotation": {
+        "x": 0,
+        "y": 1,
+        "z": 0
+      }
+    },
+    {
+      "type": "cargo",
+      "id": "stock-tonneau-5",
+      "name": "Barrel",
+      "kind": "tonneau",
+      "position": {
+        "x": -23.4,
+        "y": 0,
+        "z": -3.7
+      },
+      "rotation": {
+        "x": 0,
+        "y": 0.2,
+        "z": 0
+      }
+    },
+    {
+      "type": "cargo",
+      "id": "stock-tonneau-6",
+      "name": "Barrel",
+      "kind": "tonneau",
+      "position": {
+        "x": -22.6,
+        "y": 0,
+        "z": -3.7
+      },
+      "rotation": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      }
+    },
+    {
+      "type": "cargo",
+      "id": "stock-tonneau-7",
+      "name": "Barrel",
+      "kind": "tonneau",
+      "position": {
+        "x": -21.8,
+        "y": 0,
+        "z": -3.7
+      },
+      "rotation": {
+        "x": 0,
+        "y": 0.8,
+        "z": 0
+      }
+    },
+    {
+      "type": "cargo",
+      "id": "stock-tonneau-8",
+      "name": "Barrel",
+      "kind": "tonneau",
+      "position": {
+        "x": -21,
+        "y": 0,
+        "z": -3.7
+      },
+      "rotation": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      }
+    },
+    {
+      "type": "cargo",
+      "id": "stock-bac-1",
+      "name": "Bin",
+      "kind": "bac",
+      "position": {
+        "x": -27.2,
+        "y": 0,
+        "z": -1.8
+      },
+      "rotation": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      }
+    },
+    {
+      "type": "cargo",
+      "id": "stock-bac-2",
+      "name": "Bin",
+      "kind": "bac",
+      "position": {
+        "x": -26.2,
+        "y": 0,
+        "z": -1.8
+      },
+      "rotation": {
+        "x": 0,
+        "y": 0.15,
+        "z": 0
+      }
+    },
+    {
+      "type": "cargo",
+      "id": "stock-bac-3",
+      "name": "Bin",
+      "kind": "bac",
+      "position": {
+        "x": -19.2,
+        "y": 0,
+        "z": -1.8
+      },
+      "rotation": {
+        "x": 0,
+        "y": -0.2,
+        "z": 0
+      }
+    },
+    {
+      "type": "vehicle",
+      "id": "voiture-visite",
+      "name": "Visitor car",
+      "kind": "voiture",
+      "look": "lagon",
+      "position": {
+        "x": 6,
+        "y": 0,
+        "z": 28
+      },
+      "rotation": {
+        "x": 0,
+        "y": -1.5708,
+        "z": 0
+      }
+    },
+    {
+      "type": "agent",
+      "id": "visiteur",
+      "name": "Visitor",
+      "skin": "mate",
+      "outfit": "chemise",
+      "hair": "court",
+      "hairColor": "chatain",
+      "corpulence": "moyenne",
+      "aboard": "voiture-visite",
+      "position": {
+        "x": 6,
+        "y": 0,
+        "z": 28
+      },
+      "rotation": {
+        "x": 0,
+        "y": -1.5708,
+        "z": 0
+      }
+    },
+    {
+      "type": "agent",
+      "id": "visiteuse",
+      "name": "Guest",
+      "skin": "doree",
+      "outfit": "blouse",
+      "hair": "chignon",
+      "hairColor": "noir",
+      "corpulence": "mince",
+      "aboard": "voiture-visite",
+      "position": {
+        "x": 6,
+        "y": 0,
+        "z": 28
+      },
+      "rotation": {
+        "x": 0,
+        "y": -1.5708,
+        "z": 0
+      }
+    },
+    {
+      "type": "screen",
+      "id": "ecran-atelier",
+      "name": "Workshop terminal",
+      "kind": "ordinateur",
+      "text": "Production\nWO 1842 — press",
+      "fontSize": 40,
+      "ink": "#D6FFE8",
+      "position": {
+        "x": 6.2,
+        "y": 0,
+        "z": -13.6
+      },
+      "rotation": {
+        "x": 0,
+        "y": 3.1416,
+        "z": 0
+      }
+    },
+    {
+      "type": "screen",
+      "id": "poster-casque",
+      "name": "Safety poster",
+      "kind": "poster",
+      "text": "WEAR A HELMET\nIn the workshop",
+      "fontSize": 64,
+      "ink": "#1C2430",
+      "position": {
+        "x": 5.2,
+        "y": 2.3,
+        "z": -10.42
+      },
+      "rotation": {
+        "x": 0,
+        "y": 3.1416,
+        "z": 0
+      }
+    },
+    {
+      "type": "screen",
+      "id": "holo-quai",
+      "name": "Dock screen",
+      "kind": "hologramme",
+      "text": "DOCK 1\n3 boxes",
+      "fontSize": 52,
+      "ink": "#9AF6EA",
+      "position": {
+        "x": -8,
+        "y": 0,
+        "z": -14.4
+      },
+      "rotation": {
+        "x": 0,
+        "y": 3.1416,
+        "z": 0
+      }
+    },
+    {
+      "type": "vehicle",
+      "id": "bus-visites",
+      "name": "Tour bus",
+      "kind": "bus",
+      "look": "creme",
+      "position": {
+        "x": 6,
+        "y": 0,
+        "z": 40
+      },
+      "rotation": {
+        "x": 0,
+        "y": -1.5708,
+        "z": 0
+      }
+    },
+    {
+      "type": "agent",
+      "id": "touriste",
+      "name": "Tourist",
+      "skin": "claire",
+      "outfit": "chemise",
+      "hair": "court",
+      "hairColor": "blond",
+      "corpulence": "moyenne",
+      "aboard": "bus-visites",
+      "position": {
+        "x": 6,
+        "y": 0,
+        "z": 40
+      },
+      "rotation": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      }
+    },
+    {
+      "type": "agent",
+      "id": "touriste-2",
+      "name": "Tourist",
+      "skin": "doree",
+      "outfit": "blouse",
+      "hair": "long",
+      "hairColor": "roux",
+      "corpulence": "mince",
+      "aboard": "bus-visites",
+      "position": {
+        "x": 6,
+        "y": 0,
+        "z": 40
+      },
+      "rotation": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      }
+    },
+    {
+      "type": "agent",
+      "id": "touriste-3",
+      "name": "Tourist",
+      "skin": "brune",
+      "outfit": "visible",
+      "hair": "boucles",
+      "hairColor": "noir",
+      "corpulence": "ronde",
+      "aboard": "bus-visites",
+      "position": {
+        "x": 6,
+        "y": 0,
+        "z": 40
+      },
+      "rotation": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      }
+    }
+  ]
+}

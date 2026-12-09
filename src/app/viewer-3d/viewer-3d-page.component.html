@@ -1,0 +1,560 @@
+<section class="page">
+  <aside class="toolbar panel">
+    <header class="panel-head">
+      <div class="panel-title">
+        <h1>3D view</h1>
+        <p class="count">{{ entities.length }} object{{ entities.length > 1 ? 's' : '' }}</p>
+      </div>
+      <p>Click an object to select it.</p>
+    </header>
+    <div class="bubble biome-bubble" *ngIf="selectedBiome as biome; else biomeMenu" role="group" aria-label="Scenery">
+      <button mat-icon-button type="button" *ngFor="let other of biomeSides; let index = index" class="corner" [class.corner-1]="index === 0" [class.corner-2]="index === 1" [class.corner-3]="index === 2" [class.corner-4]="index === 3" [matTooltip]="other.label" [attr.aria-label]="other.label" (click)="chooseBiome(other.id)">
+        <mat-icon>{{ other.icon }}</mat-icon>
+      </button>
+      <div class="hero">
+        <mat-icon>{{ biome.icon }}</mat-icon>
+        <span>{{ biome.label }}</span>
+      </div>
+    </div>
+    <ng-template #biomeMenu>
+      <div class="bubble biome-row" role="group" aria-label="Scenery">
+        <button mat-icon-button type="button" *ngFor="let biome of biomes" [matTooltip]="biome.label" [attr.aria-label]="biome.label" (click)="chooseBiome(biome.id)">
+          <mat-icon>{{ biome.icon }}</mat-icon>
+        </button>
+      </div>
+    </ng-template>
+    <div class="bubble vision-bubble" role="group" aria-label="Building view">
+      <button mat-icon-button type="button" *ngIf="visionSides[0] as mode" [matTooltip]="mode.label" [attr.aria-label]="mode.label" (click)="chooseVision(mode.id)">
+        <mat-icon>{{ mode.icon }}</mat-icon>
+      </button>
+      <div class="hero">
+        <mat-icon [matTooltip]="selectedVision.label" [attr.aria-label]="selectedVision.label">{{ selectedVision.icon }}</mat-icon>
+      </div>
+      <button mat-icon-button type="button" *ngIf="visionSides[1] as mode" [matTooltip]="mode.label" [attr.aria-label]="mode.label" (click)="chooseVision(mode.id)">
+        <mat-icon>{{ mode.icon }}</mat-icon>
+      </button>
+    </div>
+    <div class="bubble clock">
+      <span class="clock-time">{{ formatHour(hour) }}</span>
+      <button mat-icon-button type="button" (click)="toggleDay()" [matTooltip]="dayPlaying ? 'Pause' : 'Start the day'" [attr.aria-label]="dayPlaying ? 'Pause' : 'Start the day'">
+        <mat-icon>{{ dayPlaying ? 'pause' : 'play_arrow' }}</mat-icon>
+      </button>
+      <input type="range" min="0" max="24" step="0.05" [value]="hour" (input)="setHour($event)" aria-label="Time of day">
+    </div>
+    <cdk-accordion class="menu-accordion">
+    <cdk-accordion-item #categories="cdkAccordionItem" class="panel-section">
+      <button type="button" class="tree-row folder" (click)="categories.toggle()" [attr.aria-expanded]="categories.expanded">
+        <mat-icon>{{ categories.expanded ? 'expand_more' : 'chevron_right' }}</mat-icon>
+        <mat-icon>folder</mat-icon>
+        <span>Categories</span>
+      </button>
+      <cdk-accordion class="menu-accordion" *ngIf="categories.expanded" [multi]="true">
+    <cdk-accordion-item #sceneSection="cdkAccordionItem" class="panel-section">
+      <button type="button" class="tree-row folder" (click)="sceneSection.toggle()" [attr.aria-expanded]="sceneSection.expanded">
+        <mat-icon>{{ sceneSection.expanded ? 'expand_more' : 'chevron_right' }}</mat-icon>
+        <mat-icon>account_tree</mat-icon>
+        <span>Scene</span>
+      </button>
+      <ul class="tree" *ngIf="sceneSection.expanded">
+        <li *ngFor="let group of sceneGroups; trackBy: trackSceneGroup">
+          <button type="button" class="tree-row folder" (click)="toggleScene(group.id)" [attr.aria-expanded]="isSceneOpen(group.id)">
+            <mat-icon>{{ isSceneOpen(group.id) ? 'expand_more' : 'chevron_right' }}</mat-icon>
+            <mat-icon>{{ group.icon }}</mat-icon>
+            <span>{{ group.label }}</span>
+            <span class="badge">{{ group.items.length }}</span>
+          </button>
+          <ng-container *ngIf="isSceneOpen(group.id)">
+            <ng-container *ngTemplateOutlet="branches; context: { $implicit: group.items }"></ng-container>
+          </ng-container>
+        </li>
+      </ul>
+    </cdk-accordion-item>
+    <ng-template #branches let-items>
+      <ul class="tree-children">
+        <li *ngFor="let node of items; trackBy: trackSceneNode">
+          <button type="button" class="tree-row" [class.active]="selected === node.entity" draggable="true" (dragstart)="dragScene($event, node.entity)" (click)="chooseScene(node.entity)">
+            <mat-icon>{{ node.icon }}</mat-icon>
+            <span>{{ node.label }}</span>
+          </button>
+          <ng-container *ngIf="node.children.length">
+            <ng-container *ngTemplateOutlet="branches; context: { $implicit: node.children }"></ng-container>
+          </ng-container>
+        </li>
+      </ul>
+    </ng-template>
+    <cdk-accordion-item #catalogSection="cdkAccordionItem" class="panel-section">
+      <button type="button" class="tree-row folder" (click)="catalogSection.toggle()" [attr.aria-expanded]="catalogSection.expanded">
+        <mat-icon>{{ catalogSection.expanded ? 'expand_more' : 'chevron_right' }}</mat-icon>
+        <mat-icon>category</mat-icon>
+        <span>Catalog</span>
+      </button>
+      <ul class="tree" *ngIf="catalogSection.expanded">
+        <li *ngFor="let group of catalog">
+          <button type="button" class="tree-row folder" (click)="toggleCatalog(group.id)" [attr.aria-expanded]="isCatalogOpen(group.id)">
+            <mat-icon>{{ isCatalogOpen(group.id) ? 'expand_more' : 'chevron_right' }}</mat-icon>
+            <mat-icon>{{ group.icon }}</mat-icon>
+            <span>{{ group.label }}</span>
+          </button>
+          <ul class="tree-children" *ngIf="isCatalogOpen(group.id)">
+            <li *ngFor="let item of group.items">
+              <button type="button" class="tree-row" draggable="true" (dragstart)="dragCatalog($event, item)" matTooltip="Drag into the view">
+                <mat-icon>{{ item.icon }}</mat-icon>
+                <span>{{ item.label }}</span>
+              </button>
+            </li>
+          </ul>
+        </li>
+      </ul>
+    </cdk-accordion-item>
+    <cdk-accordion-item #orchestrationSection="cdkAccordionItem" class="panel-section">
+      <button type="button" class="tree-row folder" (click)="orchestrationSection.toggle()" [attr.aria-expanded]="orchestrationSection.expanded">
+        <mat-icon>{{ orchestrationSection.expanded ? 'expand_more' : 'chevron_right' }}</mat-icon>
+        <mat-icon>account_tree</mat-icon>
+        <span>Orchestrations</span>
+      </button>
+      <ul class="tree" *ngIf="orchestrationSection.expanded">
+        <li *ngFor="let item of orchestrations">
+          <button type="button" class="tree-row" [class.active]="estEnBoucle(item)" (click)="toggleOrchestration(item.id)" [attr.aria-expanded]="isOrchestrationOpen(item.id)">
+            <mat-icon>{{ isOrchestrationOpen(item.id) ? 'expand_more' : 'chevron_right' }}</mat-icon>
+            <mat-icon>account_tree</mat-icon>
+            <span [title]="item.name">{{ item.name }}</span>
+          </button>
+          <div class="tree-detail" *ngIf="isOrchestrationOpen(item.id)">
+            <p>{{ item.description }}</p>
+            <div class="orchestration-actions">
+              <button mat-stroked-button type="button" (click)="playOrchestration(item)" [disabled]="estEnCours(item)">Play</button>
+              <button mat-stroked-button type="button" (click)="repetezOrchestration(item)" [color]="estEnBoucle(item) ? 'primary' : undefined" [attr.aria-pressed]="estEnBoucle(item)" matTooltip="Repeat in a loop">Repeat</button>
+            </div>
+          </div>
+          <p class="tree-detail" *ngIf="messageOrchestration(item) as message">{{ message }}</p>
+        </li>
+      </ul>
+    </cdk-accordion-item>
+      </cdk-accordion>
+    </cdk-accordion-item>
+    </cdk-accordion>
+  </aside>
+  <lf3d-viewer class="viewer" [class.dropping]="dropping" (dragenter)="enterView($event)" (dragover)="allowDrop($event)" (dragleave)="leaveView()" (drop)="dropOnView($event)" (selectionChange)="onSelection($event)" (mapPick)="onMapPick($event)" (poseChange)="onPose()" (hourChange)="onHour($event)" (grabPick)="onGrab($event)"></lf3d-viewer>
+  <aside class="details panel" *ngIf="selected as entity">
+    <header class="panel-head selection-head">
+      <h2 [title]="sceneName(entity)">{{ sceneName(entity) }}</h2>
+      <button mat-icon-button type="button" (click)="clearSelection()" matTooltip="Deselect" aria-label="Deselect">
+        <mat-icon>deselect</mat-icon>
+      </button>
+    </header>
+      <div class="bubble quick-actions" role="group" aria-label="Quick actions">
+        <button type="button" (click)="toggleGrab()" [class.active]="grabbing" [attr.aria-pressed]="grabbing" aria-label="Pick up">
+          <mat-icon>pan_tool</mat-icon>
+          <span>Pick up</span>
+        </button>
+        <button type="button" (click)="dropSelection()" [disabled]="!entity.getCarried().length" aria-label="Drop">
+          <mat-icon>vertical_align_bottom</mat-icon>
+          <span>Drop</span>
+        </button>
+        <button type="button" (click)="moveSelected(entity)" [disabled]="!asMovable(entity) || asMovable(entity)?.isTraveling" [class.active]="!!asMovable(entity) && isPlacing(asMovable(entity)!)" [attr.aria-pressed]="!!asMovable(entity) && isPlacing(asMovable(entity)!)" aria-label="Move">
+          <mat-icon>directions_walk</mat-icon>
+          <span>Move</span>
+        </button>
+        <button type="button" (click)="toggleTransfer()" [disabled]="!transferring && !entity.getCarried().length" [class.active]="transferring" [attr.aria-pressed]="transferring" aria-label="Transfer">
+          <mat-icon>swap_horiz</mat-icon>
+          <span>Transfer</span>
+        </button>
+      </div>
+      <div class="moves">
+        <button mat-icon-button type="button" (click)="toggleGizmo()" [disabled]="!!entity.getHolder()" [color]="gizmo ? 'primary' : undefined" [attr.aria-pressed]="gizmo" matTooltip="Gizmo: move and turn" aria-label="Gizmo">
+          <mat-icon>open_with</mat-icon>
+        </button>
+        <button mat-icon-button type="button" (click)="zoomSelected()" matTooltip="Zoom in" aria-label="Zoom in">
+          <mat-icon>zoom_in</mat-icon>
+        </button>
+        <button mat-icon-button type="button" *ngIf="asCube(entity)" (click)="recolorSelected()" matTooltip="Recolor" aria-label="Recolor">
+          <mat-icon>palette</mat-icon>
+        </button>
+        <button mat-icon-button type="button" class="remove" (click)="removeSelected()" matTooltip="Remove" aria-label="Remove">
+          <mat-icon>delete</mat-icon>
+        </button>
+      </div>
+      <p class="hint" *ngIf="grabbing && !seeking && !helicopterGrabbing()">Click portable objects: they are added to the list, then the carrier goes to fetch them. Escape stops the trip.</p>
+      <p class="hint" *ngIf="grabbing && !seeking && helicopterGrabbing()">Click portable objects: they are added to the list, and the helicopter picks them up from above. Escape stops the trip.</p>
+      <p class="hint" *ngIf="seeking && !helicopterGrabbing()">The carrier is fetching the objects in the list.</p>
+      <p class="hint" *ngIf="seeking && helicopterGrabbing()">The helicopter is fetching the objects in the list.</p>
+      <p class="hint" *ngIf="transferring && transferPicks.length === 0">Check the objects to give, then click the entity that receives them. Escape cancels.</p>
+      <p class="hint" *ngIf="transferring && transferPicks.length > 0 && transferPicks.length === entity.getCarried().length">Click the entity that receives everything being carried. Uncheck an object to keep it. Escape cancels.</p>
+      <p class="hint" *ngIf="transferring && transferPicks.length > 0 && transferPicks.length < entity.getCarried().length">Click the entity that receives the chosen objects. Escape cancels.</p>
+      <ul class="grab-list transfer-menu" *ngIf="transferring">
+        <li *ngFor="let item of entity.getCarried()">
+          <label>
+            <input type="checkbox" [checked]="isTransferPick(item)" (change)="toggleTransferPick(item, $event)" [attr.aria-label]="'Transfer ' + transferItemLabel(item)">
+            <span>{{ transferItemLabel(item) }}</span>
+          </label>
+        </li>
+      </ul>
+      <p class="hint" *ngIf="placing && routePoints.length === 0">Click the map to add points. Escape cancels.</p>
+      <p class="hint" *ngIf="placing && routePoints.length > 0">{{ routePoints.length }} point{{ routePoints.length > 1 ? 's' : '' }}. Click the pin again to start. Escape cancels.</p>
+      <section class="animations" *ngIf="animationsOf(entity).length">
+        <h3>Animations</h3>
+        <ul>
+          <li *ngFor="let clip of animationsOf(entity); trackBy: trackAnimation">
+            <div class="animation-line">
+              <strong>{{ clip.name }}</strong>
+              <button mat-icon-button type="button" (click)="playAnimation(entity, clip)" [disabled]="animationEnCours(entity, clip)" matTooltip="Play" aria-label="Play">
+                <mat-icon>play_arrow</mat-icon>
+              </button>
+              <button mat-icon-button type="button" (click)="repetezAnimation(entity, clip)" [color]="animationEnBoucle(entity, clip) ? 'primary' : undefined" [attr.aria-pressed]="animationEnBoucle(entity, clip)" matTooltip="Repeat" aria-label="Repeat">
+                <mat-icon>repeat</mat-icon>
+              </button>
+            </div>
+            <p *ngIf="animationMessage(entity, clip) as message">{{ message }}</p>
+          </li>
+        </ul>
+      </section>
+      <section class="animations" *ngIf="comportementsOf(entity).length">
+        <h3>Behaviours</h3>
+        <ul>
+          <li *ngFor="let item of comportementsOf(entity)">
+            <strong>{{ item.name }}</strong>
+          </li>
+        </ul>
+        <p *ngIf="activiteOf(entity) as activite">{{ activite }}</p>
+        <p>It does this on its own, then goes back to its task.</p>
+      </section>
+      <dl>
+        <dt>Type</dt>
+        <dd>{{ entityLabel(entity) }}</dd>
+        <dt>Identifier</dt>
+        <dd class="identity">{{ entity.id }}</dd>
+        <dt>Position</dt>
+        <dd>{{ formatPosition(entity.getPosition()) }}</dd>
+        <dt>Rotation</dt>
+        <dd>{{ formatRotation(entity.getRotation()) }}</dd>
+        <dt>Visible</dt>
+        <dd>{{ entity.isVisible ? 'Yes' : 'No' }}</dd>
+        <dt *ngIf="entity.getCarried().length">Carried</dt>
+        <dd *ngIf="entity.getCarried().length">{{ carriedLabel(entity) }}</dd>
+        <dd class="label-field span">
+          <label>
+            <input type="checkbox" [ngModel]="entity.dropsAutomatically()" (ngModelChange)="entity.setDropsAutomatically($event)" [attr.aria-label]="asEquipment(entity)?.getKind() === 'convoyeur' ? 'Drop at the belt end' : 'Drop automatically'">
+            {{ asEquipment(entity)?.getKind() === 'convoyeur' ? 'Drop at the belt end' : 'Drop automatically' }}
+          </label>
+        </dd>
+        <dt>To pick up</dt>
+        <dd class="grab-list">
+          <p *ngIf="!entity.getToGrab().length">No object</p>
+          <ul *ngIf="entity.getToGrab().length">
+            <li *ngFor="let item of entity.getToGrab()" [class.current]="seeking && item === entity.getToGrab()[0]">
+              <span>{{ grabItemLabel(item) }}</span>
+              <button type="button" (click)="removeToGrab(item)" aria-label="Remove from the list" matTooltip="Remove from the list">
+                <mat-icon>close</mat-icon>
+              </button>
+            </li>
+          </ul>
+        </dd>
+        <dt>Label</dt>
+        <dd class="label-field">
+          <label>
+            <input type="checkbox" [ngModel]="entity.showsHoverLabel()" (ngModelChange)="entity.setHoverLabelEnabled($event)" aria-label="Show the label on hover">
+            On hover
+          </label>
+          <input type="text" [value]="entity.getHoverLabelText()" (change)="setHoverLabel(entity, $event)" [disabled]="!entity.showsHoverLabel()" aria-label="Label text">
+        </dd>
+      </dl>
+      <dl *ngIf="asCube(entity) as cube">
+        <dt>Size</dt>
+        <dd>{{ cube.getSize() }}</dd>
+        <dt>Colour</dt>
+        <dd class="color">
+          <span class="swatch" [style.background]="cube.getColor()"></span>
+          {{ cube.getColor() }}
+        </dd>
+      </dl>
+      <ng-container *ngIf="asBuilding(entity) as building">
+      <dl>
+        <dt>Name</dt>
+        <dd>{{ building.getName() }}</dd>
+        <dt>Width</dt>
+        <dd>{{ building.getWidth() }}</dd>
+        <dt>Depth</dt>
+        <dd>{{ building.getDepth() }}</dd>
+        <dt>Height</dt>
+        <dd>{{ building.getHeight() }}</dd>
+        <dt>Roof</dt>
+        <dd>
+          <select [value]="building.getRoof()" (change)="setRoof(building, $event)" aria-label="Roof finish">
+            <option *ngFor="let roof of roofKinds" [value]="roof.id" [selected]="roof.id === building.getRoof()">{{ roof.label }}</option>
+          </select>
+        </dd>
+        <ng-container *ngIf="building.getRoof() === 'redents'">
+          <dt>Slope width</dt>
+          <dd>
+            <input type="number" min="0.5" step="0.1" [value]="building.getSlopeWidth()" (change)="setSlopeWidth(building, $event)" aria-label="Slope width">
+          </dd>
+          <dt>Slope count</dt>
+          <dd>{{ building.getToothCount() }}</dd>
+        </ng-container>
+        <ng-container *ngIf="building.getRoof() === 'redents' || building.getRoof() === 'pente' || building.getRoof() === 'deux-pentes'">
+          <dt>Slope height</dt>
+          <dd>
+            <input type="number" min="0.1" step="0.1" [value]="building.getSlopeHeight()" (change)="setSlopeHeight(building, $event)" aria-label="Slope height">
+          </dd>
+        </ng-container>
+        <dt>Walls</dt>
+        <dd class="color">
+          <span class="swatch" [style.background]="building.getWallColor()"></span>
+          <select [value]="building.getWallMaterial()" (change)="setWallMaterial(building, $event)" aria-label="Walls">
+            <option *ngFor="let material of materials" [value]="material.id" [selected]="material.id === building.getWallMaterial()">{{ material.label }}</option>
+          </select>
+        </dd>
+        <dt>Roof</dt>
+        <dd class="color">
+          <span class="swatch" [style.background]="building.getRoofColor()"></span>
+          <select [value]="building.getRoofMaterial()" (change)="setRoofMaterial(building, $event)" aria-label="Roof">
+            <option *ngFor="let material of materials" [value]="material.id" [selected]="material.id === building.getRoofMaterial()">{{ material.label }}</option>
+          </select>
+        </dd>
+        <dt>Chimney</dt>
+        <dd>
+          <input type="checkbox" [ngModel]="building.hasChimney()" (ngModelChange)="building.setChimney($event)" aria-label="Chimney">
+        </dd>
+      </dl>
+      <section class="openings">
+        <div class="opening-actions">
+          <h3>Openings</h3>
+          <button mat-stroked-button type="button" (click)="addOpening(building, 'door')">Door</button>
+          <button mat-stroked-button type="button" (click)="addOpening(building, 'window')">Window</button>
+        </div>
+        <p class="hint" *ngIf="building.getOpenings().length === 0">No opening. Add a door or a window.</p>
+        <p class="hint" *ngIf="building.getOpenings().length > 0">Position is in metres from the middle of the wall.</p>
+        <article class="opening" *ngFor="let opening of building.getOpenings(); let index = index">
+          <div class="opening-head">
+            <select [value]="opening.type" (change)="setOpeningKind(building, index, $event)" [attr.aria-label]="'Type ' + (index + 1)">
+              <option *ngFor="let kind of openingKinds" [value]="kind.id" [selected]="kind.id === opening.type">{{ kind.label }}</option>
+            </select>
+            <select [value]="opening.wall" (change)="setOpeningWall(building, index, $event)" [attr.aria-label]="'Wall ' + (index + 1)">
+              <option *ngFor="let wall of walls" [value]="wall.id" [selected]="wall.id === opening.wall">{{ wall.label }}</option>
+            </select>
+            <button mat-icon-button type="button" (click)="removeOpening(building, index)" matTooltip="Remove" [attr.aria-label]="'Remove opening ' + (index + 1)">
+              <mat-icon>delete</mat-icon>
+            </button>
+          </div>
+          <label>
+            Position
+            <input type="number" step="0.1" [value]="opening.along" (change)="setOpeningNumber(building, index, 'along', $event)" [attr.aria-label]="'Position ' + (index + 1)">
+          </label>
+          <label>
+            Width
+            <input type="number" min="0.1" step="0.1" [value]="opening.width" (change)="setOpeningNumber(building, index, 'width', $event)" [attr.aria-label]="'Width ' + (index + 1)">
+          </label>
+          <label>
+            Height
+            <input type="number" min="0.1" step="0.1" [value]="opening.height" (change)="setOpeningNumber(building, index, 'height', $event)" [attr.aria-label]="'Height ' + (index + 1)">
+          </label>
+          <label *ngIf="opening.type === 'window'">
+            Sill
+            <input type="number" min="0" step="0.1" [value]="opening.sill" (change)="setOpeningNumber(building, index, 'sill', $event)" [attr.aria-label]="'Sill ' + (index + 1)">
+          </label>
+        </article>
+      </section>
+      </ng-container>
+      <dl *ngIf="asGround(entity) as ground">
+        <dt>Name</dt>
+        <dd>{{ ground.getName() }}</dd>
+        <dt>Width</dt>
+        <dd>
+          <input type="number" min="1" step="1" [value]="ground.getWidth()" (change)="setGroundWidth(ground, $event)" aria-label="Ground width">
+        </dd>
+        <dt>Depth</dt>
+        <dd>
+          <input type="number" min="1" step="1" [value]="ground.getDepth()" (change)="setGroundDepth(ground, $event)" aria-label="Ground depth">
+        </dd>
+        <dt>Z-index</dt>
+        <dd>
+          <input type="number" step="1" [value]="ground.getZIndex()" (change)="setGroundZIndex(ground, $event)" aria-label="Ground z-index">
+        </dd>
+        <dt>Material</dt>
+        <dd class="color">
+          <span class="swatch" [style.background]="ground.getColor()"></span>
+          <select [value]="ground.getMaterial()" (change)="setGroundMaterial(ground, $event)" aria-label="Ground material">
+            <option *ngFor="let material of groundMaterials" [value]="material.id" [selected]="material.id === ground.getMaterial()">{{ material.label }}</option>
+          </select>
+        </dd>
+      </dl>
+      <dl *ngIf="asAgent(entity) as agent">
+        <dt>Name</dt>
+        <dd>{{ agent.getName() }}</dd>
+        <dt>Skin</dt>
+        <dd class="color">
+          <span class="swatch" [style.background]="agent.getSkinColor()"></span>
+          <select [value]="agent.getSkin()" (change)="setAgentSkin(agent, $event)" aria-label="Skin">
+            <option *ngFor="let skin of agentSkins" [value]="skin.id" [selected]="skin.id === agent.getSkin()">{{ skin.label }}</option>
+          </select>
+        </dd>
+        <dt>Outfit</dt>
+        <dd class="color">
+          <span class="swatch" [style.background]="agent.getOutfitColor()"></span>
+          <select [value]="agent.getOutfit()" (change)="setAgentOutfit(agent, $event)" aria-label="Outfit">
+            <option *ngFor="let outfit of agentOutfits" [value]="outfit.id" [selected]="outfit.id === agent.getOutfit()">{{ outfit.label }}</option>
+          </select>
+        </dd>
+        <dt>Build</dt>
+        <dd>
+          <select [value]="agent.getCorpulence()" (change)="setAgentCorpulence(agent, $event)" aria-label="Build">
+            <option *ngFor="let build of agentCorpulences" [value]="build.id" [selected]="build.id === agent.getCorpulence()">{{ build.label }}</option>
+          </select>
+        </dd>
+        <dt>Hair</dt>
+        <dd>
+          <select [value]="agent.getHair()" (change)="setAgentHair(agent, $event)" aria-label="Hair">
+            <option *ngFor="let hair of agentHairs" [value]="hair.id" [selected]="hair.id === agent.getHair()">{{ hair.label }}</option>
+          </select>
+        </dd>
+        <ng-container *ngIf="agent.getHair() !== 'chauve'">
+          <dt>Hair colour</dt>
+          <dd class="color">
+            <span class="swatch" [style.background]="agent.getHairColor()"></span>
+            <select [value]="agent.getHairColorId()" (change)="setAgentHairColor(agent, $event)" aria-label="Hair colour">
+              <option *ngFor="let color of agentHairColors" [value]="color.id" [selected]="color.id === agent.getHairColorId()">{{ color.label }}</option>
+            </select>
+          </dd>
+        </ng-container>
+      </dl>
+      <dl *ngIf="asEquipment(entity) as equipment">
+        <dt>Name</dt>
+        <dd>{{ equipment.getName() }}</dd>
+        <dt>Type</dt>
+        <dd>
+          <select [value]="equipment.getKind()" (change)="setEquipmentKind(equipment, $event)" aria-label="Equipment type">
+            <option *ngFor="let kind of equipmentKinds" [value]="kind.id" [selected]="kind.id === equipment.getKind()">{{ kind.label }}</option>
+          </select>
+        </dd>
+        <ng-container *ngIf="equipment.getKind() === 'chaise'">
+          <dt>Look</dt>
+          <dd>
+            <select [value]="equipment.getChairLook()" (change)="setChairLook(equipment, $event)" aria-label="Chair look">
+              <option *ngFor="let look of chairLooks" [value]="look.id" [selected]="look.id === equipment.getChairLook()">{{ look.label }}</option>
+            </select>
+          </dd>
+        </ng-container>
+        <ng-container *ngIf="equipment.getKind() === 'vitre' || equipment.getKind() === 'salle' || equipment.getKind() === 'porte' || equipment.getKind() === 'passage' || equipment.getKind() === 'rack'">
+          <dt>Width</dt>
+          <dd>
+            <input type="number" min="0.2" step="0.1" [value]="equipment.getWidth()" (change)="setEquipmentWidth(equipment, $event)" aria-label="Width">
+          </dd>
+        </ng-container>
+        <ng-container *ngIf="equipment.getKind() === 'salle' || equipment.getKind() === 'passage'">
+          <dt>Depth</dt>
+          <dd>
+            <input type="number" min="0.2" step="0.1" [value]="equipment.getDepth()" (change)="setEquipmentDepth(equipment, $event)" aria-label="Depth">
+          </dd>
+        </ng-container>
+        <ng-container *ngIf="equipment.getKind() === 'vitre' || equipment.getKind() === 'salle' || equipment.getKind() === 'porte'">
+          <dt>Height</dt>
+          <dd>
+            <input type="number" min="0.2" step="0.1" [value]="equipment.getHeight()" (change)="setEquipmentHeight(equipment, $event)" aria-label="Height">
+          </dd>
+        </ng-container>
+        <ng-container *ngIf="equipment.getKind() === 'rack'">
+          <dt>Floors</dt>
+          <dd>
+            <input type="number" min="1" max="8" step="1" [value]="equipment.getFloors()" (change)="setEquipmentFloors(equipment, $event)" aria-label="Floors">
+          </dd>
+        </ng-container>
+        <ng-container *ngIf="equipment.getKind() === 'convoyeur'">
+          <dt>Transfer to</dt>
+          <dd>
+            <select [value]="equipment.getAutoTransfer()?.id ?? ''" (change)="setConveyorTransfer(equipment, $event)" aria-label="Transfer to">
+              <option value="">None</option>
+              <option *ngFor="let candidate of transferTargets(equipment)" [value]="candidate.id" [selected]="candidate === equipment.getAutoTransfer()">{{ transferTargetLabel(candidate) }}</option>
+            </select>
+          </dd>
+          <dt>Path</dt>
+          <dd class="points">
+            <div class="point" *ngFor="let point of equipment.getPath(); let index = index; trackBy: trackPoint">
+              <input type="number" step="0.1" [value]="point.x" (change)="setConveyorPoint(equipment, index, 'x', $event)" [attr.aria-label]="'Point ' + (index + 1) + ', x'">
+              <input type="number" step="0.1" [value]="point.y" (change)="setConveyorPoint(equipment, index, 'y', $event)" [attr.aria-label]="'Point ' + (index + 1) + ', y'">
+              <input type="number" step="0.1" [value]="point.z" (change)="setConveyorPoint(equipment, index, 'z', $event)" [attr.aria-label]="'Point ' + (index + 1) + ', z'">
+            </div>
+          </dd>
+        </ng-container>
+      </dl>
+      <dl *ngIf="asCargo(entity) as cargo">
+        <dt>Name</dt>
+        <dd>{{ cargo.getName() }}</dd>
+        <dt>Type</dt>
+        <dd>
+          <select [value]="cargo.getKind()" (change)="setCargoKind(cargo, $event)" aria-label="Cargo type">
+            <option *ngFor="let kind of cargoKinds" [value]="kind.id" [selected]="kind.id === cargo.getKind()">{{ kind.label }}</option>
+          </select>
+        </dd>
+      </dl>
+      <dl *ngIf="asScreen(entity) as screen">
+        <dt>Name</dt>
+        <dd>{{ screen.getName() }}</dd>
+        <dt>Type</dt>
+        <dd>
+          <select [value]="screen.getKind()" (change)="setScreenKind(screen, $event)" aria-label="Screen type">
+            <option *ngFor="let kind of screenKinds" [value]="kind.id" [selected]="kind.id === screen.getKind()">{{ kind.label }}</option>
+          </select>
+        </dd>
+        <dt>Text</dt>
+        <dd>
+          <textarea [value]="screen.getText()" (change)="setScreenText(screen, $event)" aria-label="Screen text" rows="3"></textarea>
+        </dd>
+        <dt>Font</dt>
+        <dd>
+          <input type="number" min="12" max="120" step="2" [value]="screen.getFontSize()" (change)="setScreenSize(screen, $event)" aria-label="Text size">
+        </dd>
+        <dt>Ink</dt>
+        <dd>
+          <input type="color" [value]="screen.getInk()" (change)="setScreenInk(screen, $event)" aria-label="Text colour">
+        </dd>
+        <dt>Width</dt>
+        <dd>
+          <input type="number" min="0.3" max="8" step="0.1" [value]="screen.getWidth()" (change)="setScreenWidth(screen, $event)" aria-label="Screen width">
+        </dd>
+        <dt>Height</dt>
+        <dd>
+          <input type="number" min="0.2" max="4.5" step="0.1" [value]="screen.getHeight()" (change)="setScreenHeight(screen, $event)" aria-label="Screen height">
+        </dd>
+        <dt>Background</dt>
+        <dd>
+          <input type="color" [value]="screen.getBackground()" (change)="setScreenBackground(screen, $event)" aria-label="Background colour">
+        </dd>
+      </dl>
+      <dl *ngIf="asVegetation(entity) as plant">
+        <dt>Name</dt>
+        <dd>{{ plant.getName() }}</dd>
+        <dt>Type</dt>
+        <dd>
+          <select [value]="plant.getKind()" (change)="setVegetationKind(plant, $event)" aria-label="Plant type">
+            <option *ngFor="let kind of vegetationKinds" [value]="kind.id" [selected]="kind.id === plant.getKind()">{{ kind.label }}</option>
+          </select>
+        </dd>
+      </dl>
+      <dl *ngIf="asBird(entity) as bird">
+        <dt>Name</dt>
+        <dd>{{ bird.getName() }}</dd>
+        <dt>Species</dt>
+        <dd>
+          <select [value]="bird.getKind()" (change)="setBirdKind(bird, $event)" aria-label="Bird species">
+            <option *ngFor="let kind of birdKinds" [value]="kind.id" [selected]="kind.id === bird.getKind()">{{ kind.label }}</option>
+          </select>
+        </dd>
+      </dl>
+      <dl *ngIf="asVehicle(entity) as vehicle">
+        <dt>Name</dt>
+        <dd>{{ vehicle.getName() }}</dd>
+        <dt>Type</dt>
+        <dd>
+          <select [value]="vehicle.getKind()" (change)="setVehicleKind(vehicle, $event)" aria-label="Vehicle type">
+            <option *ngFor="let kind of vehicleKinds" [value]="kind.id" [selected]="kind.id === vehicle.getKind()">{{ kind.label }}</option>
+          </select>
+        </dd>
+        <dt>Look</dt>
+        <dd>
+          <select [value]="vehicle.getLook()" (change)="setVehicleLook(vehicle, $event)" aria-label="Vehicle look">
+            <option *ngFor="let look of vehicleLooks" [value]="look.id" [selected]="look.id === vehicle.getLook()">{{ look.label }}</option>
+          </select>
+        </dd>
+      </dl>
+  </aside>
+</section>

@@ -19,6 +19,10 @@ import { SHOWCASE_HOME } from './showcase/showcase.catalog';
 
 const routes: Route[] = [
   {
+    path: '3d',
+    loadChildren: () => import('./viewer-3d/viewer-3d-page.module').then(m => m.Viewer3dPageModule),
+  },
+  {
     path: 'welcome',
     loadChildren: () => import('./welcome/welcome.module').then(m => m.WelcomeModule)
   },

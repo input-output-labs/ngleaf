@@ -7,6 +7,9 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
     strategy:
       matrix:
         node-version: [12.x]
@@ -21,11 +24,20 @@ jobs:
           scope: '@input-output-labs'
       - run: npm install
       - run: npm run build:lib
+      - run: npx ng build ngleaf-3d-engine --configuration production
       - name: publish package
         if: ${{ success() }}
         run: |
           cp .npmrc dist/ngleaf/.npmrc
           cd dist/ngleaf
+          npm publish --access public
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: publish 3d engine
+        if: ${{ success() }}
+        run: |
+          cp .npmrc dist/ngleaf-3d-engine/.npmrc
+          cd dist/ngleaf-3d-engine
           npm publish --access public
         env:
           NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

@@ -47,6 +47,15 @@
       <span>Apparence</span>
     </button>
 
+    <a mat-button routerLink="/3d"
+       routerLinkActive="active"
+       class="navigation-link"
+       [matTooltip]="collapsed ? '3D view' : ''"
+       matTooltipPosition="right">
+      <mat-icon>view_in_ar</mat-icon>
+      <span>3D view</span>
+    </a>
+
     <a mat-button routerLink="/settings"
        routerLinkActive="active"
        class="navigation-link"

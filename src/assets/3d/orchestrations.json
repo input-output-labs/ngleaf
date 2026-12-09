@@ -1,0 +1,670 @@
+{
+  "orchestrations": [
+    {
+      "id": "chargement-quai",
+      "name": "Dock loading",
+      "description": "The dock robot picks up the boxes in front of it, loads them into the truck, and moves its arm between each transfer.",
+      "actor": "robot",
+      "framing": {
+        "x": 0,
+        "y": 2.5,
+        "z": -16,
+        "radius": 22,
+        "alpha": -1.5708
+      },
+      "steps": [
+        {
+          "action": "pickUp",
+          "target": "carton-quai-1"
+        },
+        {
+          "type": "if",
+          "when": {
+            "test": "carrying",
+            "object": "carton-quai-1"
+          },
+          "then": {
+            "action": "transfer",
+            "to": "camion",
+            "objects": [
+              "carton-quai-1"
+            ]
+          },
+          "otherwise": {
+            "action": "stop"
+          }
+        },
+        {
+          "type": "animation",
+          "animation": "bras"
+        },
+        {
+          "action": "pickUp",
+          "target": "carton-quai-2"
+        },
+        {
+          "type": "if",
+          "when": {
+            "test": "carrying",
+            "object": "carton-quai-2"
+          },
+          "then": {
+            "action": "transfer",
+            "to": "camion",
+            "objects": [
+              "carton-quai-2"
+            ]
+          },
+          "otherwise": {
+            "action": "stop"
+          }
+        },
+        {
+          "type": "animation",
+          "animation": "bras"
+        },
+        {
+          "action": "pickUp",
+          "target": "carton-quai-3"
+        },
+        {
+          "type": "if",
+          "when": {
+            "test": "carrying",
+            "object": "carton-quai-3"
+          },
+          "then": {
+            "action": "transfer",
+            "to": "camion",
+            "objects": [
+              "carton-quai-3"
+            ]
+          },
+          "otherwise": {
+            "action": "stop"
+          }
+        }
+      ]
+    },
+    {
+      "id": "ronde-agent",
+      "name": "Agent round",
+      "description": "The agent goes out, walks all the way around the factory, then returns to the workstation.",
+      "actor": "agent-atelier",
+      "framing": {
+        "x": 0,
+        "y": 4,
+        "z": 2,
+        "radius": 84
+      },
+      "steps": [
+        {
+          "action": "go",
+          "to": {
+            "x": 6,
+            "z": -15
+          }
+        },
+        {
+          "action": "go",
+          "to": {
+            "x": 18,
+            "z": -12
+          }
+        },
+        {
+          "action": "go",
+          "to": {
+            "x": 18,
+            "z": 16
+          }
+        },
+        {
+          "action": "go",
+          "to": {
+            "x": 18,
+            "z": 26
+          }
+        },
+        {
+          "action": "go",
+          "to": {
+            "x": -30,
+            "z": 26
+          }
+        },
+        {
+          "action": "go",
+          "to": {
+            "x": -30,
+            "z": -14
+          }
+        },
+        {
+          "action": "go",
+          "to": {
+            "x": 6,
+            "z": -16
+          }
+        },
+        {
+          "action": "go",
+          "to": {
+            "x": -6.3,
+            "z": -5
+          }
+        }
+      ]
+    },
+    {
+      "id": "tour-helicoptere",
+      "name": "Helicopter tour",
+      "description": "The helicopter flies over the yard, then lands on the helipad if it arrived.",
+      "actor": "helicoptere",
+      "framing": {
+        "x": -8,
+        "y": 6,
+        "z": 8,
+        "radius": 55
+      },
+      "steps": [
+        {
+          "action": "go",
+          "to": {
+            "x": 0,
+            "z": 8
+          },
+          "land": false
+        },
+        {
+          "type": "if",
+          "when": {
+            "test": "near",
+            "of": {
+              "x": 0,
+              "z": 8
+            },
+            "distance": 4
+          },
+          "then": {
+            "action": "go",
+            "to": {
+              "x": -25,
+              "z": 11
+            }
+          },
+          "otherwise": {
+            "action": "stop"
+          }
+        }
+      ]
+    },
+    {
+      "id": "pause-cafe",
+      "name": "Coffee break",
+      "description": "The car arrives on the highway, parks, and two agents get out for a coffee before leaving.",
+      "actor": "voiture-visite",
+      "framing": {
+        "x": 0,
+        "y": 8,
+        "z": 22,
+        "radius": 42,
+        "alpha": 0.9
+      },
+      "steps": [
+        {
+          "action": "go",
+          "to": {
+            "x": 6,
+            "z": 18
+          }
+        },
+        {
+          "action": "go",
+          "to": {
+            "x": -6.75,
+            "z": 14
+          }
+        },
+        {
+          "action": "go",
+          "to": {
+            "x": -6.75,
+            "z": 15.7
+          }
+        },
+        {
+          "type": "group",
+          "branches": [
+            {
+              "actor": "visiteur",
+              "steps": [
+                {
+                  "action": "alight"
+                }
+              ]
+            },
+            {
+              "actor": "visiteuse",
+              "steps": [
+                {
+                  "action": "alight"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "group",
+          "branches": [
+            {
+              "actor": "visiteur",
+              "steps": [
+                {
+                  "action": "go",
+                  "to": {
+                    "x": 0,
+                    "z": 12.4
+                  }
+                },
+                {
+                  "action": "go",
+                  "to": {
+                    "x": 8.2,
+                    "z": 8.6
+                  }
+                },
+                {
+                  "type": "animation",
+                  "animation": "cafe"
+                }
+              ]
+            },
+            {
+              "actor": "visiteuse",
+              "steps": [
+                {
+                  "action": "go",
+                  "to": {
+                    "x": 0,
+                    "z": 12.4
+                  }
+                },
+                {
+                  "action": "go",
+                  "to": {
+                    "x": 9.8,
+                    "z": 8.2
+                  }
+                },
+                {
+                  "type": "animation",
+                  "animation": "cafe"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "group",
+          "branches": [
+            {
+              "actor": "visiteur",
+              "steps": [
+                {
+                  "action": "go",
+                  "to": {
+                    "x": 0,
+                    "z": 12.4
+                  }
+                },
+                {
+                  "action": "go",
+                  "to": {
+                    "x": -7.2,
+                    "z": 18.8
+                  }
+                },
+                {
+                  "action": "board",
+                  "onto": "voiture-visite"
+                }
+              ]
+            },
+            {
+              "actor": "visiteuse",
+              "steps": [
+                {
+                  "action": "go",
+                  "to": {
+                    "x": 0,
+                    "z": 12.4
+                  }
+                },
+                {
+                  "action": "go",
+                  "to": {
+                    "x": -6.3,
+                    "z": 18.8
+                  }
+                },
+                {
+                  "action": "board",
+                  "onto": "voiture-visite"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "action": "go",
+          "to": {
+            "x": 6,
+            "z": 18
+          }
+        },
+        {
+          "action": "go",
+          "to": {
+            "x": 6,
+            "z": 28
+          }
+        }
+      ]
+    },
+    {
+      "id": "visite-touristes",
+      "name": "Tourist visit",
+      "description": "The bus arrives on the highway, parks, the tourists photograph places at random, then leave.",
+      "actor": "bus-visites",
+      "framing": {
+        "x": 2,
+        "y": 10,
+        "z": 24,
+        "radius": 48,
+        "alpha": 0.6
+      },
+      "steps": [
+        {
+          "action": "go",
+          "to": {
+            "x": 6,
+            "z": 27
+          }
+        },
+        {
+          "action": "go",
+          "to": {
+            "x": -4,
+            "z": 27
+          }
+        },
+        {
+          "type": "group",
+          "branches": [
+            {
+              "actor": "touriste",
+              "steps": [
+                {
+                  "action": "alight"
+                },
+                {
+                  "type": "loop",
+                  "times": 2,
+                  "steps": [
+                    {
+                      "type": "random",
+                      "options": [
+                        [
+                          {
+                            "action": "go",
+                            "to": {
+                              "x": 7.5,
+                              "z": -12.6
+                            }
+                          },
+                          {
+                            "type": "animation",
+                            "animation": "photo"
+                          }
+                        ],
+                        [
+                          {
+                            "action": "go",
+                            "to": {
+                              "x": -6.2,
+                              "z": -15.8
+                            }
+                          },
+                          {
+                            "type": "animation",
+                            "animation": "photo"
+                          }
+                        ],
+                        [
+                          {
+                            "action": "go",
+                            "to": {
+                              "x": -15,
+                              "z": -9
+                            }
+                          },
+                          {
+                            "type": "animation",
+                            "animation": "photo"
+                          }
+                        ],
+                        [
+                          {
+                            "action": "go",
+                            "to": {
+                              "x": 0,
+                              "z": 12.6
+                            }
+                          },
+                          {
+                            "type": "animation",
+                            "animation": "photo"
+                          }
+                        ]
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "action": "go",
+                  "to": {
+                    "x": -6.3,
+                    "z": 29.2
+                  }
+                },
+                {
+                  "action": "board",
+                  "onto": "bus-visites"
+                }
+              ]
+            },
+            {
+              "actor": "touriste-2",
+              "steps": [
+                {
+                  "action": "alight"
+                },
+                {
+                  "type": "loop",
+                  "times": 2,
+                  "steps": [
+                    {
+                      "type": "random",
+                      "options": [
+                        [
+                          {
+                            "action": "go",
+                            "to": {
+                              "x": 7.5,
+                              "z": -12.6
+                            }
+                          },
+                          {
+                            "type": "animation",
+                            "animation": "photo"
+                          }
+                        ],
+                        [
+                          {
+                            "action": "go",
+                            "to": {
+                              "x": -6.2,
+                              "z": -15.8
+                            }
+                          },
+                          {
+                            "type": "animation",
+                            "animation": "photo"
+                          }
+                        ],
+                        [
+                          {
+                            "action": "go",
+                            "to": {
+                              "x": -15,
+                              "z": -9
+                            }
+                          },
+                          {
+                            "type": "animation",
+                            "animation": "photo"
+                          }
+                        ],
+                        [
+                          {
+                            "action": "go",
+                            "to": {
+                              "x": 0,
+                              "z": 12.6
+                            }
+                          },
+                          {
+                            "type": "animation",
+                            "animation": "photo"
+                          }
+                        ]
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "action": "go",
+                  "to": {
+                    "x": -5.55,
+                    "z": 29.2
+                  }
+                },
+                {
+                  "action": "board",
+                  "onto": "bus-visites"
+                }
+              ]
+            },
+            {
+              "actor": "touriste-3",
+              "steps": [
+                {
+                  "action": "alight"
+                },
+                {
+                  "type": "loop",
+                  "times": 2,
+                  "steps": [
+                    {
+                      "type": "random",
+                      "options": [
+                        [
+                          {
+                            "action": "go",
+                            "to": {
+                              "x": 7.5,
+                              "z": -12.6
+                            }
+                          },
+                          {
+                            "type": "animation",
+                            "animation": "photo"
+                          }
+                        ],
+                        [
+                          {
+                            "action": "go",
+                            "to": {
+                              "x": -6.2,
+                              "z": -15.8
+                            }
+                          },
+                          {
+                            "type": "animation",
+                            "animation": "photo"
+                          }
+                        ],
+                        [
+                          {
+                            "action": "go",
+                            "to": {
+                              "x": -15,
+                              "z": -9
+                            }
+                          },
+                          {
+                            "type": "animation",
+                            "animation": "photo"
+                          }
+                        ],
+                        [
+                          {
+                            "action": "go",
+                            "to": {
+                              "x": 0,
+                              "z": 12.6
+                            }
+                          },
+                          {
+                            "type": "animation",
+                            "animation": "photo"
+                          }
+                        ]
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "action": "go",
+                  "to": {
+                    "x": -4.8,
+                    "z": 29.2
+                  }
+                },
+                {
+                  "action": "board",
+                  "onto": "bus-visites"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "action": "go",
+          "to": {
+            "x": 6,
+            "z": 27
+          }
+        },
+        {
+          "action": "go",
+          "to": {
+            "x": 6,
+            "z": 40
+          }
+        }
+      ]
+    }
+  ]
+}

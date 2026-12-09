@@ -166,6 +166,26 @@
           }
         }
       }
+    },
+    "ngleaf-3d-engine": {
+      "root": "projects/ngleaf-3d-engine",
+      "sourceRoot": "projects/ngleaf-3d-engine/src",
+      "projectType": "library",
+      "prefix": "lf3d",
+      "architect": {
+        "build": {
+          "builder": "@angular-devkit/build-angular:ng-packagr",
+          "options": {
+            "tsConfig": "projects/ngleaf-3d-engine/tsconfig.lib.json",
+            "project": "projects/ngleaf-3d-engine/ng-package.json"
+          },
+          "configurations": {
+            "production": {
+              "tsConfig": "projects/ngleaf-3d-engine/tsconfig.lib.prod.json"
+            }
+          }
+        }
+      }
     }
   },
   "cli": {
