@@ -2,7 +2,7 @@ name: Build Leaf For Angular
 on:
   push:
     branches:
-      - master
+      - '**'
 
 jobs:
   build:
@@ -25,19 +25,28 @@ jobs:
       - run: npm install
       - run: npm run build:lib
       - run: npx ng build ngleaf-3d-engine --configuration production
-      - name: publish package
+      - name: publish packages
         if: ${{ success() }}
         run: |
-          cp .npmrc dist/ngleaf/.npmrc
-          cd dist/ngleaf
-          npm publish --access public
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-      - name: publish 3d engine
-        if: ${{ success() }}
-        run: |
-          cp .npmrc dist/ngleaf-3d-engine/.npmrc
-          cd dist/ngleaf-3d-engine
-          npm publish --access public
+          publish_dist() {
+            local dir="$1"
+            cp .npmrc "$dir/.npmrc"
+            (
+              cd "$dir"
+              if [ "$GITHUB_REF_NAME" = "master" ]; then
+                npm publish --access public
+                return
+              fi
+              slug=$(printf '%s' "$GITHUB_REF_NAME" | tr '[:upper:]' '[:lower:]' | sed -E 's/[^a-z0-9]+/-/g; s/^-+//; s/-+$//')
+              slug=$(printf '%s' "$slug" | cut -c1-48)
+              if [ -z "$slug" ] || [ "$slug" = "latest" ]; then
+                slug="branch${slug:+-$slug}"
+              fi
+              VERSION_SUFFIX="-${slug}.${GITHUB_RUN_NUMBER}" node -e 'const fs=require("fs"); const pkg=require("./package.json"); const m=String(pkg.version).match(/^(\d+)\.(\d+)\.(\d+)/); if(!m){console.error("Unsupported version "+pkg.version); process.exit(1);} const base=m.slice(1).map(n=>String(parseInt(n,10))).join("."); pkg.version=base+process.env.VERSION_SUFFIX; fs.writeFileSync("package.json", JSON.stringify(pkg,null,2)+"\n"); console.log(pkg.version);'
+              npm publish --access public --tag "$slug"
+            )
+          }
+          publish_dist dist/ngleaf
+          publish_dist dist/ngleaf-3d-engine
         env:
           NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
