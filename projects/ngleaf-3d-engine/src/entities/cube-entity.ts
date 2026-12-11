@@ -1,6 +1,4 @@
 import { Color3 } from '@babylonjs/core/Maths/math.color';
-import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
-import { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
@@ -9,6 +7,7 @@ import { Scene } from '@babylonjs/core/scene';
 import { AbstractEntity, EntityMetadataOptions } from './abstract-entity';
 import { AnimationClip } from './animation-command';
 import { sharedMaterial } from './scene-palette';
+import { setPooledHidden } from './shared-thin';
 import { Vec3 } from './vec3';
 
 export interface CubeEntityOptions extends EntityMetadataOptions {
@@ -25,8 +24,9 @@ const DEFAULT_SIZE = 1;
 export class CubeEntity extends AbstractEntity {
   private size: number;
   private color: string;
-  private mesh: Mesh | null = null;
-  private material: StandardMaterial | null = null;
+  private root: TransformNode | null = null;
+  private body: Mesh | null = null;
+  private outline: Mesh | null = null;
 
   constructor(options: CubeEntityOptions = {}) {
     super(options);
@@ -48,16 +48,13 @@ export class CubeEntity extends AbstractEntity {
       throw new Error('Cube size must be greater than 0');
     }
     this.size = size;
-    this.mesh?.scaling.setAll(size);
+    this.refreshBody();
     return this;
   }
 
   setColor(color: string): this {
     this.color = normalizeHex(color);
-    if (this.mesh) {
-      this.material = sharedMaterial(this.mesh.getScene(), this.color);
-      this.mesh.material = this.material;
-    }
+    this.refreshBody();
     return this;
   }
 
@@ -73,25 +70,33 @@ export class CubeEntity extends AbstractEntity {
     return this.color;
   }
 
-  protected createNode(scene: Scene): Mesh {
-    const mesh = MeshBuilder.CreateBox(this.id, { size: 1 }, scene);
-    mesh.scaling.setAll(this.size);
-
-    const material = sharedMaterial(scene, this.color);
-    mesh.material = material;
-
-    this.mesh = mesh;
-    this.material = material;
-    return mesh;
+  protected createNode(scene: Scene): TransformNode {
+    const root = new TransformNode(this.id, scene);
+    this.root = root;
+    this.body = this.makeBody(scene);
+    this.body.parent = root;
+    return root;
   }
 
-  protected applyHighlight(node: TransformNode, highlighted: boolean): void {
-    if (!(node instanceof AbstractMesh)) {
+  protected applyHighlight(_node: TransformNode, highlighted: boolean): void {
+    this.clearOutline();
+    const root = this.root;
+    if (!root) {
       return;
     }
-    node.renderOutline = highlighted;
-    node.outlineColor = new Color3(1, 0.54, 0);
-    node.outlineWidth = 0.06;
+    const scene = root.getScene();
+    setPooledHidden(scene, this.id, highlighted);
+    if (!highlighted) {
+      return;
+    }
+    const mesh = MeshBuilder.CreateBox(`${this.id}-outline`, { size: 1 }, scene);
+    mesh.parent = root;
+    mesh.scaling.setAll(this.size);
+    mesh.material = sharedMaterial(scene, this.color);
+    mesh.renderOutline = true;
+    mesh.outlineColor = new Color3(1, 0.54, 0);
+    mesh.outlineWidth = 0.06;
+    this.outline = mesh;
   }
 
   protected clips(): AnimationClip[] {
@@ -105,10 +110,52 @@ export class CubeEntity extends AbstractEntity {
   }
 
   protected onDetached(): void {
-    this.mesh = null;
-    this.material = null;
+    this.clearOutline();
+    this.body = null;
+    this.root = null;
   }
 
+  private refreshBody(): void {
+    const root = this.root;
+    if (!root) {
+      return;
+    }
+    const scene = root.getScene();
+    this.forgetDetails();
+    const mine = this.body && !this.body.isDisposed() && this.body.parent === root;
+    if (mine && this.body) {
+      this.body.scaling.setAll(this.size);
+      this.body.material = sharedMaterial(scene, this.color);
+    } else {
+      this.body = this.makeBody(scene);
+      this.body.parent = root;
+    }
+    if (this.outline && !this.outline.isDisposed()) {
+      this.outline.scaling.setAll(this.size);
+      this.outline.material = sharedMaterial(scene, this.color);
+      setPooledHidden(scene, this.id, true);
+    }
+  }
+
+  /** Unit box. The pool turns every cube of one colour into one thin-instance mesh. */
+  private makeBody(scene: Scene): Mesh {
+    const mesh = MeshBuilder.CreateBox(`${this.id}-body`, { size: 1 }, scene);
+    mesh.scaling.setAll(this.size);
+    mesh.material = sharedMaterial(scene, this.color);
+    mesh.metadata = { pool: true };
+    return mesh;
+  }
+
+  private clearOutline(): void {
+    const scene = this.root?.getScene();
+    if (scene) {
+      setPooledHidden(scene, this.id, false);
+    }
+    if (this.outline && !this.outline.isDisposed()) {
+      this.outline.dispose(false, false);
+    }
+    this.outline = null;
+  }
 }
 
 function normalizeHex(color: string): string {

@@ -8,6 +8,7 @@ import { Scene } from '@babylonjs/core/scene';
 import { AbstractEntity, EntityMetadataOptions, isHeldNode } from './abstract-entity';
 import { AnimationClip } from './animation-command';
 import { materialHint, sharedMaterial } from './scene-palette';
+import { setPooledHidden } from './shared-thin';
 import { Vec3 } from './vec3';
 
 export const VEGETATION_KINDS = [
@@ -83,7 +84,7 @@ export class VegetationEntity extends AbstractEntity {
 
   protected createNode(scene: Scene): TransformNode {
     this.root = new TransformNode(this.id, scene);
-    this.build(scene);
+    this.spawnBody(scene, true);
     return this.root;
   }
 
@@ -103,14 +104,61 @@ export class VegetationEntity extends AbstractEntity {
   }
 
   protected applyHighlight(node: TransformNode, highlighted: boolean): void {
+    const scene = node.getScene();
+    if (!highlighted) {
+      this.disposeOutline();
+      setPooledHidden(scene, this.id, false);
+      return;
+    }
+    setPooledHidden(scene, this.id, true);
+    if (!this.hasOutline()) {
+      this.spawnBody(scene, false);
+    }
     for (const mesh of node.getChildMeshes()) {
-      if (isHeldNode(mesh, this.id)) {
+      if (!(mesh.metadata as { outline?: boolean } | null)?.outline) {
         continue;
       }
-      mesh.renderOutline = highlighted;
+      mesh.renderOutline = true;
       mesh.outlineColor = new Color3(1, 0.54, 0);
       mesh.outlineWidth = 0.02;
     }
+  }
+
+  /** The shared plant, or a private copy used only while it is selected. */
+  private spawnBody(scene: Scene, pool: boolean): void {
+    if (!this.root) {
+      return;
+    }
+    const before = new Set(this.root.getChildMeshes());
+    this.build(scene, !pool);
+    for (const mesh of this.root.getChildMeshes()) {
+      if (before.has(mesh) || isHeldNode(mesh, this.id)) {
+        continue;
+      }
+      if (pool) {
+        mesh.metadata = { pool: true, unit: true };
+        mesh.isVisible = !this.isHighlighted;
+      } else {
+        mesh.metadata = { outline: true };
+      }
+    }
+  }
+
+  private disposeOutline(): void {
+    if (!this.root) {
+      return;
+    }
+    for (const mesh of [...this.root.getChildMeshes()]) {
+      if ((mesh.metadata as { outline?: boolean } | null)?.outline) {
+        mesh.dispose(false, false);
+      }
+    }
+  }
+
+  private hasOutline(): boolean {
+    return this.root?.getChildMeshes().some(
+      (mesh) => (mesh.metadata as { outline?: boolean } | null)?.outline,
+    ) ?? false;
   }
 
   private rebuild(): void {
@@ -126,17 +174,17 @@ export class VegetationEntity extends AbstractEntity {
       child.dispose(false, false);
     }
     this.surfaces = [];
-    this.build(scene);
+    this.spawnBody(scene, true);
     if (this.isHighlighted) {
       this.applyHighlight(this.root, true);
     }
   }
 
-  private build(scene: Scene): void {
+  private build(scene: Scene, outline = false): void {
     if (!this.root) {
       return;
     }
-    const kit = new Greens(this.id, this.root, scene, this.surfaces);
+    const kit = new Greens(this.id, this.root, scene, this.surfaces, outline);
     switch (this.kind) {
       case 'arbre':
         buildTree(kit);
@@ -377,6 +425,7 @@ class Greens {
     private readonly parent: TransformNode,
     private readonly scene: Scene,
     private readonly surfaces: StandardMaterial[],
+    private readonly outline = false,
   ) {}
 
   paint(suffix: string, color: string, specular: number): StandardMaterial {
@@ -384,8 +433,16 @@ class Greens {
     return sharedMaterial(this.scene, color, materialHint(suffix));
   }
 
+  /** Reuses the pivot while drawing a selection outline, so fronds and strands stay put. */
   pivot(name: string, x: number, y: number, z: number, parent: TransformNode = this.parent): TransformNode {
-    const node = new TransformNode(`${this.id}-${name}`, this.scene);
+    const full = `${this.id}-${name}`;
+    if (this.outline) {
+      const existing = this.findPivot(full);
+      if (existing) {
+        return existing;
+      }
+    }
+    const node = new TransformNode(full, this.scene);
     node.parent = parent;
     node.position.set(x, y, z);
     return node;
@@ -402,9 +459,10 @@ class Greens {
     surface: StandardMaterial,
     parent: TransformNode = this.parent,
   ): Mesh {
-    const mesh = MeshBuilder.CreateBox(`${this.id}-${name}`, { width, height, depth }, this.scene);
+    const mesh = MeshBuilder.CreateBox(`${this.id}-${name}`, { width: 1, height: 1, depth: 1 }, this.scene);
     mesh.parent = parent;
     mesh.position.set(x, y, z);
+    mesh.scaling.set(width, height, depth);
     mesh.material = surface;
     return mesh;
   }
@@ -419,11 +477,7 @@ class Greens {
     surface: StandardMaterial,
     parent: TransformNode = this.parent,
   ): Mesh {
-    const mesh = MeshBuilder.CreateCylinder(`${this.id}-${name}`, { diameter, height, tessellation: 12 }, this.scene);
-    mesh.parent = parent;
-    mesh.position.set(x, y, z);
-    mesh.material = surface;
-    return mesh;
+    return this.tube(name, 1, diameter, height, x, y, z, surface, parent);
   }
 
   cone(
@@ -436,16 +490,7 @@ class Greens {
     surface: StandardMaterial,
     parent: TransformNode = this.parent,
   ): Mesh {
-    const mesh = MeshBuilder.CreateCylinder(`${this.id}-${name}`, {
-      diameterTop: 0,
-      diameterBottom: diameter,
-      height,
-      tessellation: 12,
-    }, this.scene);
-    mesh.parent = parent;
-    mesh.position.set(x, y, z);
-    mesh.material = surface;
-    return mesh;
+    return this.tube(name, 0, diameter, height, x, y, z, surface, parent);
   }
 
   sphere(
@@ -457,11 +502,45 @@ class Greens {
     surface: StandardMaterial,
     parent: TransformNode = this.parent,
   ): Mesh {
-    const mesh = MeshBuilder.CreateSphere(`${this.id}-${name}`, { diameter, segments: 4 }, this.scene);
+    const mesh = MeshBuilder.CreateSphere(`${this.id}-${name}`, { diameter: 1, segments: 4 }, this.scene);
     mesh.parent = parent;
     mesh.position.set(x, y, z);
+    mesh.scaling.set(diameter, diameter, diameter);
     mesh.material = surface;
     return mesh;
+  }
+
+  private tube(
+    name: string,
+    diameterTop: number,
+    diameterBottom: number,
+    height: number,
+    x: number,
+    y: number,
+    z: number,
+    surface: StandardMaterial,
+    parent: TransformNode,
+  ): Mesh {
+    const mesh = MeshBuilder.CreateCylinder(`${this.id}-${name}`, {
+      diameterTop,
+      diameterBottom: 1,
+      height: 1,
+      tessellation: 12,
+    }, this.scene);
+    mesh.parent = parent;
+    mesh.position.set(x, y, z);
+    mesh.scaling.set(diameterBottom, height, diameterBottom);
+    mesh.material = surface;
+    return mesh;
+  }
+
+  private findPivot(full: string): TransformNode | null {
+    for (const node of this.parent.getDescendants(false)) {
+      if (node.name === full && node instanceof TransformNode && !(node instanceof Mesh)) {
+        return node;
+      }
+    }
+    return null;
   }
 }
 

@@ -105,8 +105,12 @@ export function meshLocalMatrix(mesh: Mesh): Matrix {
   return Matrix.Compose(mesh.scaling.clone(), rotation, mesh.position.clone());
 }
 
-/** Groups raw geometry. The cutaway tag is part of the key so two walls never share a mesh. */
-export function geometryKey(mesh: Mesh): string {
+/**
+ * Groups raw geometry. The cutaway tag is part of the key so two walls never share a mesh.
+ * `shapeOnly` drops the tag and the bounding size: a unit mesh then matches every scale,
+ * and the size stays on the instance matrix.
+ */
+export function geometryKey(mesh: Mesh, shapeOnly = false): string {
   const positions = mesh.getVerticesData(VertexBuffer.PositionKind);
   const material = mesh.material;
   if (!positions || positions.length === 0 || !material) {
@@ -117,9 +121,14 @@ export function geometryKey(mesh: Mesh): string {
     hash = Math.imul(hash, 31) + Math.round(positions[index] * 1000);
     hash |= 0;
   }
+  const stamp = (mesh.metadata as { poolKey?: string } | null)?.poolKey ?? '';
+  const mark = stamp ? `${stamp}:` : '';
+  if (shapeOnly) {
+    return `${mark}${material.uniqueId}:${positions.length}:${hash}`;
+  }
   const size = mesh.getBoundingInfo().boundingBox.extendSize;
   const cutaway = (mesh.metadata as { cutaway?: string } | null)?.cutaway ?? '';
-  return `${cutaway}:${material.uniqueId}:${positions.length}:${size.x.toFixed(4)}:${size.y.toFixed(4)}:${size.z.toFixed(4)}:${hash}`;
+  return `${mark}${cutaway}:${material.uniqueId}:${positions.length}:${size.x.toFixed(4)}:${size.y.toFixed(4)}:${size.z.toFixed(4)}:${hash}`;
 }
 
 function canBatch(mesh: Mesh): boolean {

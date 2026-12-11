@@ -7,13 +7,6 @@ import { Scene } from '@babylonjs/core/scene';
 import { geometryKey } from './batch-thin';
 import { detailDistance, meshExtent } from './detail-lod';
 
-/** Office equipment that shares meshes across entities. One matrix per copy. */
-export const OFFICE_EQUIPMENT: ReadonlySet<string> = new Set([
-  'bureau', 'chaise', 'ecran', 'imprimante', 'dossiers', 'classeur',
-  'tableau', 'plante', 'table', 'cloison', 'cafe', 'fontaine', 'chargeur',
-  'casiers', 'vitre', 'porte', 'comptoir', 'archives', 'plafonnier',
-]);
-
 interface Slot {
   entityId: string;
   root: TransformNode;
@@ -22,6 +15,12 @@ interface Slot {
   local: Matrix;
   distance: number | null;
   shown: boolean;
+  /** The copy is replaced by another mesh, for example a selection outline. */
+  hidden: boolean;
+  /** Wall or roof. Empty when the copy is never cut away. */
+  cutaway: string;
+  /** This copy is hidden on its own. Other copies of the mesh stay. */
+  culled: boolean;
 }
 
 interface Host {
@@ -31,6 +30,7 @@ interface Host {
 }
 
 const pools = new WeakMap<Scene, Map<string, Host>>();
+const hiddenEntities = new Set<string>();
 
 /**
  * Moves meshes tagged `pool` onto scene-level thin instances.
@@ -66,7 +66,8 @@ export function adoptPooledMeshes(
   }
   const prepared: Array<{ mesh: Mesh; key: string; slot: Slot }> = [];
   for (const mesh of meshes) {
-    const key = geometryKey(mesh);
+    const metadata = mesh.metadata as { unit?: boolean; cutaway?: string; concealed?: boolean } | null;
+    const key = geometryKey(mesh, metadata?.unit === true);
     if (!key) {
       continue;
     }
@@ -86,6 +87,9 @@ export function adoptPooledMeshes(
         local,
         distance: detailDistance(part, meshExtent(mesh), largest),
         shown: true,
+        hidden: hiddenEntities.has(entityId),
+        cutaway: metadata?.cutaway ?? '',
+        culled: metadata?.concealed === true,
       },
     });
   }
@@ -128,6 +132,51 @@ export function releasePooled(scene: Scene | null, entityId: string): void {
       host.mesh.dispose(false, false);
       map.delete(key);
     } else {
+      writeHost(host, null);
+    }
+  }
+}
+
+/** Hides one wall or the roof of one building. The shared mesh keeps every other copy. */
+export function setPooledPartHidden(scene: Scene, entityId: string, part: string, hidden: boolean): void {
+  const map = pools.get(scene);
+  if (!map) {
+    return;
+  }
+  for (const host of map.values()) {
+    let changed = false;
+    for (const slot of host.slots) {
+      if (slot.entityId === entityId && slot.cutaway === part && slot.culled !== hidden) {
+        slot.culled = hidden;
+        changed = true;
+      }
+    }
+    if (changed) {
+      writeHost(host, null);
+    }
+  }
+}
+
+/** Hides one entity's pooled copies so a stand-in mesh can draw in their place. */
+export function setPooledHidden(scene: Scene, entityId: string, hidden: boolean): void {
+  if (hidden) {
+    hiddenEntities.add(entityId);
+  } else {
+    hiddenEntities.delete(entityId);
+  }
+  const map = pools.get(scene);
+  if (!map) {
+    return;
+  }
+  for (const host of map.values()) {
+    let changed = false;
+    for (const slot of host.slots) {
+      if (slot.entityId === entityId && slot.hidden !== hidden) {
+        slot.hidden = hidden;
+        changed = true;
+      }
+    }
+    if (changed) {
       writeHost(host, null);
     }
   }
@@ -177,7 +226,9 @@ function claim(mesh: Mesh): Mesh {
   mesh.thinInstanceEnablePicking = true;
   mesh.alwaysSelectAsActiveMesh = true;
   mesh.isPickable = true;
-  mesh.metadata = { thinOwners: [] as string[] };
+  mesh.isVisible = true;
+  mesh.renderOutline = false;
+  mesh.metadata = mapMetadata(mesh, []);
   return mesh;
 }
 
@@ -201,11 +252,17 @@ function writeHost(host: Host, camera: Vector3 | null): void {
     host.mesh.thinInstanceBufferUpdated('matrix');
   }
   host.mesh.thinInstanceRefreshBoundingInfo(false);
-  host.mesh.metadata = { thinOwners: host.slots.map((slot) => slot.entityId) };
+  host.mesh.metadata = mapMetadata(host.mesh, host.slots.map((slot) => slot.entityId));
+}
+
+/** A ground stays clickable for map placement after its mesh becomes the shared host. */
+function mapMetadata(mesh: Mesh, owners: string[]): { thinOwners: string[]; map?: true } {
+  const map = (mesh.metadata as { map?: boolean } | null)?.map === true;
+  return map ? { thinOwners: owners, map: true } : { thinOwners: owners };
 }
 
 function slotMatrix(slot: Slot, camera: Vector3 | null): Matrix {
-  if (slot.root.isDisposed()) {
+  if (slot.hidden || slot.culled || slot.root.isDisposed()) {
     return Matrix.Scaling(0, 0, 0);
   }
   const anchor = slot.driver && !slot.driver.isDisposed() ? slot.driver : slot.root;

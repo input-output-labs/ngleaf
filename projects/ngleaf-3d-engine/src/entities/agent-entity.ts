@@ -6,6 +6,7 @@ import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import '@babylonjs/core/Rendering/outlineRenderer';
 import { Scene } from '@babylonjs/core/scene';
 import { markDriven } from './batch-thin';
+import { setPooledHidden, setPooledPartHidden } from './shared-thin';
 import { materialHint, sharedMaterial } from './scene-palette';
 import { EntityMetadataOptions, isHeldNode } from './abstract-entity';
 import { AnimationClip } from './animation-command';
@@ -101,8 +102,6 @@ export class AgentEntity extends MovableEntity {
   private surfaces: StandardMaterial[] = [];
   private limbs: LimbRig | null = null;
   private hold: TransformNode | null = null;
-  private appareil: Mesh | null = null;
-  private flash: Mesh | null = null;
   private stride = 0;
   private armReach = -1;
 
@@ -194,15 +193,13 @@ export class AgentEntity extends MovableEntity {
 
   protected createNode(scene: Scene): TransformNode {
     this.root = new TransformNode(this.id, scene);
-    this.build(scene);
+    this.spawnBody(scene, true);
     return this.root;
   }
 
   protected onDetached(): void {
     this.limbs = null;
     this.hold = null;
-    this.appareil = null;
-    this.flash = null;
     this.root = null;
     this.surfaces = [];
     super.onDetached();
@@ -349,13 +346,88 @@ export class AgentEntity extends MovableEntity {
   }
 
   protected applyHighlight(node: TransformNode, highlighted: boolean): void {
+    const scene = node.getScene();
+    if (!highlighted) {
+      this.disposeOutline();
+      setPooledHidden(scene, this.id, false);
+      return;
+    }
+    setPooledHidden(scene, this.id, true);
+    if (!this.hasOutline()) {
+      this.spawnBody(scene, false);
+    }
     for (const mesh of node.getChildMeshes()) {
-      if (isHeldNode(mesh, this.id)) {
+      if (!(mesh.metadata as { outline?: boolean } | null)?.outline) {
         continue;
       }
-      mesh.renderOutline = highlighted;
+      mesh.renderOutline = true;
       mesh.outlineColor = new Color3(1, 0.54, 0);
       mesh.outlineWidth = 0.02;
+    }
+  }
+
+  /** The shared body, or a private copy used only while the agent is selected. */
+  private spawnBody(scene: Scene, pool: boolean): void {
+    if (!this.root) {
+      return;
+    }
+    const before = new Set(this.root.getChildMeshes());
+    this.build(scene, !pool);
+    const prefix = `${this.id}-`;
+    for (const mesh of this.root.getChildMeshes()) {
+      if (before.has(mesh) || isHeldNode(mesh, this.id)) {
+        continue;
+      }
+      const part = mesh.name.startsWith(prefix) ? mesh.name.slice(prefix.length) : mesh.name;
+      const conceal = part === 'appareil' || part === 'flash';
+      if (pool) {
+        mesh.metadata = conceal
+          ? { pool: true, unit: true, cutaway: part, concealed: true }
+          : { pool: true, unit: true };
+        mesh.isVisible = !this.isHighlighted && !conceal;
+      } else {
+        mesh.metadata = { outline: true };
+        mesh.isVisible = !conceal;
+      }
+    }
+  }
+
+  private disposeOutline(): void {
+    if (!this.root) {
+      return;
+    }
+    for (const mesh of [...this.root.getChildMeshes()]) {
+      if ((mesh.metadata as { outline?: boolean } | null)?.outline) {
+        mesh.dispose(false, false);
+      }
+    }
+  }
+
+  private hasOutline(): boolean {
+    return this.root?.getChildMeshes().some(
+      (mesh) => (mesh.metadata as { outline?: boolean } | null)?.outline,
+    ) ?? false;
+  }
+
+  /** Shows or hides the camera. The shared copy and the selection stand-in stay in step. */
+  private setPiece(part: 'appareil' | 'flash', shown: boolean): void {
+    const root = this.root;
+    if (!root) {
+      return;
+    }
+    setPooledPartHidden(root.getScene(), this.id, part, !shown);
+    const name = `${this.id}-${part}`;
+    for (const mesh of root.getChildMeshes()) {
+      if (mesh.name !== name) {
+        continue;
+      }
+      const metadata = mesh.metadata as { pool?: boolean; outline?: boolean } | null;
+      if (metadata?.pool) {
+        mesh.metadata = { ...metadata, concealed: !shown };
+        mesh.isVisible = shown && !this.isHighlighted;
+      } else if (metadata?.outline) {
+        mesh.isVisible = shown;
+      }
     }
   }
 
@@ -383,8 +455,6 @@ export class AgentEntity extends MovableEntity {
     this.holdCarriedDuringRebuild(() => {
       this.limbs = null;
       this.hold = null;
-      this.appareil = null;
-      this.flash = null;
       for (const child of [...this.root!.getChildren()]) {
         if (isHeldNode(child, this.id)) {
           continue;
@@ -392,18 +462,18 @@ export class AgentEntity extends MovableEntity {
         child.dispose(false, false);
       }
       this.surfaces = [];
-      this.build(scene);
+      this.spawnBody(scene, true);
       if (this.root && this.isHighlighted) {
         this.applyHighlight(this.root, true);
       }
     });
   }
 
-  private build(scene: Scene): void {
+  private build(scene: Scene, outline = false): void {
     if (!this.root) {
       return;
     }
-    const parts = new FigureParts(this.id, this.root, scene, this.surfaces);
+    const parts = new FigureParts(this.id, this.root, scene, this.surfaces, outline);
     const skin = parts.paint('skin', this.getSkinColor(), 0.08);
     const hair = parts.paint('hair', this.getHairColor(), 0.15);
     const look = OUTFITS[this.outfit];
@@ -427,9 +497,9 @@ export class AgentEntity extends MovableEntity {
       parts.box('stripe', 0.03, 0.07, torsoWidth + 0.02, torsoX - torsoDepth / 2 - 0.01, look.torsoY, 0, band);
     }
     parts.box('neck', 0.08 * limb, 0.08, 0.08 * body.width, 0, 1.48, 0, skin);
-    parts.sphere('head', 0.25, 0, 1.64, 0, skin, 3);
-    parts.sphere('eye-left', 0.04, -0.14, 1.67, 0.045, eye, 2);
-    parts.sphere('eye-right', 0.04, -0.14, 1.67, -0.045, eye, 2);
+    parts.sphere('head', 0.25, 0, 1.64, 0, skin);
+    parts.sphere('eye-left', 0.04, -0.14, 1.67, 0.045, eye);
+    parts.sphere('eye-right', 0.04, -0.14, 1.67, -0.045, eye);
     addHair(parts, this.hair, hair);
 
     const leg = (side: string, z: number) => {
@@ -450,24 +520,23 @@ export class AgentEntity extends MovableEntity {
     const hip = Math.max(0.08, pelvisWidth * 0.32);
     const shoulder = torsoWidth / 2 + 0.06;
 
-    this.limbs = {
+    const rig = {
       leftLeg: leg('leg-left', hip),
       rightLeg: leg('leg-right', -hip),
       leftArm: arm('arm-left', shoulder),
       rightArm: arm('arm-right', -shoulder),
     };
-    markDriven(this.limbs.leftLeg);
-    markDriven(this.limbs.rightLeg);
-    markDriven(this.limbs.leftArm);
-    markDriven(this.limbs.rightArm);
-    this.hold = parts.pivot('hold', this.holdPoint(), 1.4, 0);
+    if (!outline) {
+      this.limbs = rig;
+      this.hold = parts.pivot('hold', this.holdPoint(), 1.4, 0);
+    }
     const boitier = parts.paint('camera', '#1C2126', 0.25);
     const eclat = parts.paint('flash', '#F4E7C5', 0.2);
-    this.appareil = parts.box('appareil', 0.14, 0.08, 0.06, -0.05, -0.5, 0, boitier, this.limbs.rightArm);
-    this.flash = parts.box('flash', 0.04, 0.035, 0.02, -0.12, -0.46, 0.02, eclat, this.limbs.rightArm);
-    this.appareil.isVisible = false;
-    this.flash.isVisible = false;
-    this.poseArms(0);
+    parts.box('appareil', 0.14, 0.08, 0.06, -0.05, -0.5, 0, boitier, rig.rightArm);
+    parts.box('flash', 0.04, 0.035, 0.02, -0.12, -0.46, 0.02, eclat, rig.rightArm);
+    if (!outline) {
+      this.poseArms(0);
+    }
   }
 
   private holdPoint(): number {
@@ -573,12 +642,9 @@ export class AgentEntity extends MovableEntity {
       this.limbs.leftArm.rotation.x = -0.15;
       this.limbs.rightArm.rotation.x = 0.2;
     }
-    if (this.appareil) {
-      this.appareil.isVisible = this.getCarried().length === 0;
-    }
-    if (this.flash) {
-      this.flash.isVisible = this.getCarried().length === 0 && Math.sin(temps * 22) > 0.72;
-    }
+    const free = this.getCarried().length === 0;
+    this.setPiece('appareil', free);
+    this.setPiece('flash', free && Math.sin(temps * 22) > 0.72);
   }
 
   private poserPeur(temps: number): void {
@@ -608,12 +674,8 @@ export class AgentEntity extends MovableEntity {
       this.hold.position.set(this.holdPoint(), 1.4, 0);
       this.hold.rotation.set(0, 0, 0);
     }
-    if (this.appareil) {
-      this.appareil.isVisible = false;
-    }
-    if (this.flash) {
-      this.flash.isVisible = false;
-    }
+    this.setPiece('appareil', false);
+    this.setPiece('flash', false);
     this.appliquerBras(0);
   }
 
@@ -655,12 +717,15 @@ const OUTFITS: Record<AgentOutfit, {
   blouse: { top: '#F7F4EE', bottom: '#3D4A57', shoe: '#1A1D21', sleeve: 'long', torsoHeight: 0.7, torsoWidth: 0.4, torsoY: 1.08, stripe: false },
 };
 
+const SPHERE_SEGMENTS = 4;
+
 class FigureParts {
   constructor(
     readonly id: string,
     readonly parent: TransformNode,
     readonly scene: Scene,
     readonly surfaces: StandardMaterial[],
+    private readonly outline = false,
   ) {}
 
   paint(suffix: string, color: string, specular: number): StandardMaterial {
@@ -668,10 +733,19 @@ class FigureParts {
     return sharedMaterial(this.scene, color, materialHint(suffix));
   }
 
+  /** Reuses the pivot while drawing a selection outline, so the limbs keep moving. */
   pivot(name: string, x: number, y: number, z: number): TransformNode {
-    const node = new TransformNode(`${this.id}-${name}`, this.scene);
+    const full = `${this.id}-${name}`;
+    if (this.outline) {
+      const existing = this.findPivot(full);
+      if (existing) {
+        return existing;
+      }
+    }
+    const node = new TransformNode(full, this.scene);
     node.parent = this.parent;
     node.position.set(x, y, z);
+    markDriven(node);
     return node;
   }
 
@@ -686,47 +760,65 @@ class FigureParts {
     surface: StandardMaterial,
     parent: TransformNode = this.parent,
   ): Mesh {
-    const mesh = MeshBuilder.CreateBox(`${this.id}-${name}`, { width, height, depth }, this.scene);
+    const mesh = MeshBuilder.CreateBox(`${this.id}-${name}`, { width: 1, height: 1, depth: 1 }, this.scene);
     mesh.parent = parent;
     mesh.position.set(x, y, z);
+    mesh.scaling.set(width, height, depth);
     mesh.material = surface;
     return mesh;
   }
 
-  sphere(name: string, diameter: number, x: number, y: number, z: number, surface: StandardMaterial, segments = 4): Mesh {
-    const mesh = MeshBuilder.CreateSphere(`${this.id}-${name}`, { diameter, segments: Math.min(4, segments) }, this.scene);
+  sphere(
+    name: string,
+    diameter: number,
+    x: number,
+    y: number,
+    z: number,
+    surface: StandardMaterial,
+    squashY = 1,
+  ): Mesh {
+    const mesh = MeshBuilder.CreateSphere(`${this.id}-${name}`, {
+      diameter: 1,
+      segments: SPHERE_SEGMENTS,
+    }, this.scene);
     mesh.parent = this.parent;
     mesh.position.set(x, y, z);
+    mesh.scaling.set(diameter, diameter * squashY, diameter);
     mesh.material = surface;
     return mesh;
+  }
+
+  private findPivot(full: string): TransformNode | null {
+    for (const node of this.parent.getDescendants(false)) {
+      if (node.name === full && node instanceof TransformNode && !(node instanceof Mesh)) {
+        return node;
+      }
+    }
+    return null;
   }
 }
 
 function addHair(parts: FigureParts, style: AgentHair, hair: StandardMaterial): void {
   switch (style) {
-    case 'court': {
-      const cap = parts.sphere('hair-cap', 0.27, 0.02, 1.76, 0, hair, 3);
-      cap.scaling.y = 0.45;
+    case 'court':
+      parts.sphere('hair-cap', 0.27, 0.02, 1.76, 0, hair, 0.45);
       break;
-    }
     case 'long':
       parts.box('hair-back', 0.08, 0.42, 0.24, 0.1, 1.48, 0, hair);
       parts.box('hair-left', 0.08, 0.32, 0.06, 0.02, 1.5, 0.13, hair);
       parts.box('hair-right', 0.08, 0.32, 0.06, 0.02, 1.5, -0.13, hair);
       break;
-    case 'chignon': {
-      const cap = parts.sphere('hair-cap', 0.26, 0.02, 1.76, 0, hair, 3);
-      cap.scaling.y = 0.42;
-      parts.sphere('hair-bun', 0.12, 0.1, 1.8, 0, hair, 2);
+    case 'chignon':
+      parts.sphere('hair-cap', 0.26, 0.02, 1.76, 0, hair, 0.42);
+      parts.sphere('hair-bun', 0.12, 0.1, 1.8, 0, hair);
       break;
-    }
     case 'boucles':
-      parts.sphere('curl-top', 0.1, 0, 1.78, 0, hair, 2);
-      parts.sphere('curl-front-left', 0.09, -0.06, 1.74, 0.09, hair, 2);
-      parts.sphere('curl-front-right', 0.09, -0.06, 1.74, -0.09, hair, 2);
-      parts.sphere('curl-back-left', 0.09, 0.08, 1.72, 0.08, hair, 2);
-      parts.sphere('curl-back-right', 0.09, 0.08, 1.72, -0.08, hair, 2);
-      parts.sphere('curl-back', 0.09, 0.1, 1.7, 0, hair, 2);
+      parts.sphere('curl-top', 0.1, 0, 1.78, 0, hair);
+      parts.sphere('curl-front-left', 0.09, -0.06, 1.74, 0.09, hair);
+      parts.sphere('curl-front-right', 0.09, -0.06, 1.74, -0.09, hair);
+      parts.sphere('curl-back-left', 0.09, 0.08, 1.72, 0.08, hair);
+      parts.sphere('curl-back-right', 0.09, 0.08, 1.72, -0.08, hair);
+      parts.sphere('curl-back', 0.09, 0.1, 1.7, 0, hair);
       break;
     case 'chauve':
       break;

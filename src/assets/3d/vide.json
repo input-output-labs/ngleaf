@@ -1,0 +1,15 @@
+{
+  "entities": [
+    {
+      "type": "ground",
+      "id": "sol",
+      "name": "Ground",
+      "width": 48,
+      "depth": 48,
+      "material": "herbe",
+      "zIndex": 0,
+      "position": { "x": 0, "y": 0, "z": 0 },
+      "rotation": { "x": 0, "y": 0, "z": 0 }
+    }
+  ]
+}

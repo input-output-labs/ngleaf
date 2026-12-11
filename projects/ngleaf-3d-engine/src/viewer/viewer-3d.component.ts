@@ -278,8 +278,8 @@ export class Viewer3dComponent implements AfterViewInit, OnDestroy {
       this.advanceBehaviours(elapsed);
       this.followTracked();
       this.advanceDay();
-      this.revealInteriors();
       this.updateDetailLods();
+      this.revealInteriors();
       scene.render();
     });
     this.resizeObserver = new ResizeObserver(() => engine.resize());

@@ -1,0 +1,15 @@
+{
+  "orchestrations": [
+    {
+      "id": "carton-vers-camion",
+      "name": "Box onto the truck",
+      "description": "The driver picks up the first box and loads it into the truck.",
+      "actor": "cariste",
+      "framing": { "x": 0, "y": 2, "z": 10, "radius": 18, "alpha": 0.4 },
+      "steps": [
+        { "action": "pickUp", "target": "carton-1" },
+        { "action": "transfer", "to": "camion", "objects": ["carton-1"] }
+      ]
+    }
+  ]
+}

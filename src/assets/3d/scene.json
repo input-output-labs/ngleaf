@@ -847,7 +847,7 @@
       }
     },
     {
-      "type": "equipment",
+      "type": "cabinet",
       "id": "dossiers",
       "name": "Filing cabinet",
       "kind": "dossiers",
@@ -895,7 +895,7 @@
       }
     },
     {
-      "type": "equipment",
+      "type": "cabinet",
       "id": "casiers",
       "name": "Lockers",
       "kind": "casiers",
@@ -1032,7 +1032,7 @@
       }
     },
     {
-      "type": "equipment",
+      "type": "machine",
       "id": "presse",
       "name": "Press",
       "kind": "presse",
@@ -1048,7 +1048,7 @@
       }
     },
     {
-      "type": "equipment",
+      "type": "machine",
       "id": "tour",
       "name": "Lathe",
       "kind": "tour",
@@ -1064,7 +1064,7 @@
       }
     },
     {
-      "type": "equipment",
+      "type": "machine",
       "id": "fraiseuse",
       "name": "Mill",
       "kind": "fraiseuse",
@@ -1080,7 +1080,7 @@
       }
     },
     {
-      "type": "equipment",
+      "type": "machine",
       "id": "soudure",
       "name": "Welding station",
       "kind": "soudure",
@@ -1096,10 +1096,9 @@
       }
     },
     {
-      "type": "equipment",
+      "type": "robot",
       "id": "robot",
       "name": "Robot",
-      "kind": "robot",
       "position": {
         "x": 0,
         "y": 1.06,
@@ -1112,10 +1111,9 @@
       }
     },
     {
-      "type": "equipment",
+      "type": "conveyor",
       "id": "convoyeur",
       "name": "Conveyor",
-      "kind": "convoyeur",
       "position": {
         "x": 0,
         "y": 0,
@@ -1212,7 +1210,7 @@
       }
     },
     {
-      "type": "equipment",
+      "type": "machine",
       "id": "poste-1",
       "name": "Assembly station",
       "kind": "poste",
@@ -1228,7 +1226,7 @@
       }
     },
     {
-      "type": "equipment",
+      "type": "machine",
       "id": "poste-2",
       "name": "Assembly station",
       "kind": "poste",
@@ -1244,7 +1242,7 @@
       }
     },
     {
-      "type": "equipment",
+      "type": "machine",
       "id": "poste-3",
       "name": "Assembly station",
       "kind": "poste",
@@ -1260,7 +1258,7 @@
       }
     },
     {
-      "type": "equipment",
+      "type": "machine",
       "id": "cabine",
       "name": "Paint booth",
       "kind": "cabine",
@@ -1276,10 +1274,9 @@
       }
     },
     {
-      "type": "equipment",
+      "type": "rack",
       "id": "rack-1",
       "name": "Stock rack",
-      "kind": "rack",
       "width": 5.4,
       "floors": 6,
       "position": {
@@ -1294,10 +1291,9 @@
       }
     },
     {
-      "type": "equipment",
+      "type": "rack",
       "id": "rack-2",
       "name": "Stock rack 2",
-      "kind": "rack",
       "width": 3.6,
       "floors": 6,
       "position": {
@@ -1344,7 +1340,7 @@
       }
     },
     {
-      "type": "equipment",
+      "type": "cabinet",
       "id": "armoire",
       "name": "Electrical cabinet",
       "kind": "armoire",
@@ -1360,7 +1356,7 @@
       }
     },
     {
-      "type": "equipment",
+      "type": "machine",
       "id": "compresseur",
       "name": "Compressor",
       "kind": "compresseur",

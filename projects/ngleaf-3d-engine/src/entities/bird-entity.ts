@@ -1,14 +1,13 @@
-import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
-import '@babylonjs/core/Rendering/outlineRenderer';
 import { Scene } from '@babylonjs/core/scene';
 import { EntityMetadataOptions, isHeldNode, type AbstractEntity } from './abstract-entity';
 import { markDriven } from './batch-thin';
 import { AnimationClip } from './animation-command';
 import { BuildingEntity } from './building-entity';
+import { standInHighlight } from './equipment-kit';
 import { MovableEntity } from './movable-entity';
 import { isTree, VegetationEntity } from './vegetation-entity';
 import { materialHint, sharedMaterial } from './scene-palette';
@@ -60,7 +59,6 @@ export class BirdEntity extends MovableEntity {
   private name: string;
   private kind: BirdKind;
   private root: TransformNode | null = null;
-  private surfaces: StandardMaterial[] = [];
   private leftWing: TransformNode | null = null;
   private rightWing: TransformNode | null = null;
   private flap = 0;
@@ -105,14 +103,13 @@ export class BirdEntity extends MovableEntity {
 
   protected createNode(scene: Scene): TransformNode {
     this.root = new TransformNode(this.id, scene);
-    this.build(scene);
+    this.build(scene, false);
     return this.root;
   }
 
   protected onDetached(): void {
     super.onDetached();
     this.root = null;
-    this.surfaces = [];
     this.leftWing = null;
     this.rightWing = null;
   }
@@ -174,14 +171,7 @@ export class BirdEntity extends MovableEntity {
   }
 
   protected applyHighlight(node: TransformNode, highlighted: boolean): void {
-    for (const mesh of node.getChildMeshes()) {
-      if (isHeldNode(mesh, this.id)) {
-        continue;
-      }
-      mesh.renderOutline = highlighted;
-      mesh.outlineColor = new Color3(1, 0.54, 0);
-      mesh.outlineWidth = 0.02;
-    }
+    standInHighlight(node, this.id, highlighted, () => this.build(node.getScene(), true));
   }
 
   private poserAiles(battement: number): void {
@@ -205,21 +195,20 @@ export class BirdEntity extends MovableEntity {
       }
       child.dispose(false, false);
     }
-    this.surfaces = [];
     this.leftWing = null;
     this.rightWing = null;
-    this.build(scene);
+    this.build(scene, false);
     if (this.isHighlighted) {
       this.applyHighlight(this.root, true);
     }
   }
 
-  private build(scene: Scene): void {
+  private build(scene: Scene, outline: boolean): void {
     if (!this.root) {
       return;
     }
     const look = silhouette(this.kind);
-    const kit = new Plumage(this.id, this.root, scene, this.surfaces);
+    const kit = new Plumage(this.id, this.root, scene, outline, !outline && this.isHighlighted);
     const scale = look.echelle;
     const body = kit.paint('corps', look.corps, 0.08);
     const belly = kit.paint('ventre', look.ventre, 0.06);
@@ -235,6 +224,9 @@ export class BirdEntity extends MovableEntity {
     kit.box('aile-g', 0.28 * scale, 0.04 * scale, look.ailes * scale, 0.02 * scale, 0, look.ailes * scale * 0.45, wing, left);
     const right = kit.pivot('aile-d', 0, 0.04 * scale, -0.1 * scale);
     kit.box('aile-d', 0.28 * scale, 0.04 * scale, look.ailes * scale, 0.02 * scale, 0, -look.ailes * scale * 0.45, wing, right);
+    if (outline) {
+      return;
+    }
     markDriven(left);
     markDriven(right);
     left.rotation.x = -0.3;
@@ -249,7 +241,8 @@ class Plumage {
     private readonly id: string,
     private readonly parent: TransformNode,
     private readonly scene: Scene,
-    private readonly surfaces: StandardMaterial[],
+    private readonly outline: boolean,
+    private readonly hidden: boolean,
   ) {}
 
   paint(suffix: string, color: string, specular: number): StandardMaterial {
@@ -258,7 +251,15 @@ class Plumage {
   }
 
   pivot(name: string, x: number, y: number, z: number): TransformNode {
-    const node = new TransformNode(`${this.id}-${name}`, this.scene);
+    const full = `${this.id}-${name}`;
+    if (this.outline) {
+      for (const node of this.parent.getDescendants(false)) {
+        if (node.name === full && node instanceof TransformNode && !(node instanceof Mesh)) {
+          return node;
+        }
+      }
+    }
+    const node = new TransformNode(full, this.scene);
     node.parent = this.parent;
     node.position.set(x, y, z);
     return node;
@@ -275,18 +276,32 @@ class Plumage {
     surface: StandardMaterial,
     parent: TransformNode = this.parent,
   ): Mesh {
-    const mesh = MeshBuilder.CreateBox(`${this.id}-${name}`, { width, height, depth }, this.scene);
+    const mesh = MeshBuilder.CreateBox(`${this.id}-${name}`, { width: 1, height: 1, depth: 1 }, this.scene);
     mesh.parent = parent;
     mesh.position.set(x, y, z);
+    mesh.scaling.set(width, height, depth);
     mesh.material = surface;
-    return mesh;
+    return this.present(mesh);
   }
 
   sphere(name: string, diameter: number, x: number, y: number, z: number, surface: StandardMaterial): Mesh {
-    const mesh = MeshBuilder.CreateSphere(`${this.id}-${name}`, { diameter, segments: 4 }, this.scene);
+    const mesh = MeshBuilder.CreateSphere(`${this.id}-${name}`, { diameter: 1, segments: 4 }, this.scene);
     mesh.parent = this.parent;
     mesh.position.set(x, y, z);
+    mesh.scaling.set(diameter, diameter, diameter);
     mesh.material = surface;
+    return this.present(mesh);
+  }
+
+  private present(mesh: Mesh): Mesh {
+    if (this.outline) {
+      mesh.metadata = { outline: true };
+      return mesh;
+    }
+    mesh.metadata = { pool: true, unit: true };
+    if (this.hidden) {
+      mesh.isVisible = false;
+    }
     return mesh;
   }
 }

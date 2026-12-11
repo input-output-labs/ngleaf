@@ -10,6 +10,7 @@ import { Scene } from '@babylonjs/core/scene';
 import { AbstractEntity, EntityMetadataOptions, isHeldNode } from './abstract-entity';
 import { BuildingMaterialId, buildingMaterial } from './building-material';
 import { materialHint, sharedMaterial } from './scene-palette';
+import { setPooledHidden, setPooledPartHidden } from './shared-thin';
 import { Vec3 } from './vec3';
 
 export type BuildingWall = 'front' | 'back' | 'left' | 'right';
@@ -406,11 +407,17 @@ export class BuildingEntity extends AbstractEntity {
         mesh.isVisible = !hideLeft;
       }
     }
+    const scene = this.root.getScene();
+    setPooledPartHidden(scene, this.id, 'roof', openRoof);
+    setPooledPartHidden(scene, this.id, 'front', hideFront);
+    setPooledPartHidden(scene, this.id, 'back', hideBack);
+    setPooledPartHidden(scene, this.id, 'right', hideRight);
+    setPooledPartHidden(scene, this.id, 'left', hideLeft);
   }
 
   protected createNode(scene: Scene): TransformNode {
     this.root = new TransformNode(this.id, scene);
-    this.buildGeometry(scene);
+    this.spawnShell(scene, true);
     return this.root;
   }
 
@@ -430,10 +437,48 @@ export class BuildingEntity extends AbstractEntity {
       }
       child.dispose(false, false);
     }
-    this.buildGeometry(scene);
+    this.spawnShell(scene, true);
     if (this.isHighlighted) {
       this.applyHighlight(this.root, true);
     }
+  }
+
+  /** The shared shell, or a private copy used only while the building is selected. */
+  private spawnShell(scene: Scene, pool: boolean): void {
+    if (!this.root) {
+      return;
+    }
+    const before = new Set(this.root.getChildMeshes());
+    this.buildGeometry(scene);
+    for (const mesh of this.root.getChildMeshes()) {
+      if (before.has(mesh) || isHeldNode(mesh, this.id)) {
+        continue;
+      }
+      const cutaway = (mesh.metadata as { cutaway?: string } | null)?.cutaway ?? '';
+      if (pool) {
+        mesh.metadata = { cutaway, pool: true, unit: true };
+        mesh.isVisible = !this.isHighlighted;
+      } else {
+        mesh.metadata = { cutaway, outline: true };
+      }
+    }
+  }
+
+  private disposeOutline(): void {
+    if (!this.root) {
+      return;
+    }
+    for (const mesh of [...this.root.getChildMeshes()]) {
+      if ((mesh.metadata as { outline?: boolean } | null)?.outline) {
+        mesh.dispose(false, false);
+      }
+    }
+  }
+
+  private hasOutline(): boolean {
+    return this.root?.getChildMeshes().some(
+      (mesh) => (mesh.metadata as { outline?: boolean } | null)?.outline,
+    ) ?? false;
   }
 
   private roofRise(): number {
@@ -501,11 +546,7 @@ export class BuildingEntity extends AbstractEntity {
 
     if (this.chimney) {
       const chimneyHeight = this.roofRise() + 2.4;
-      const chimney = MeshBuilder.CreateBox(`${this.id}-chimney`, {
-        width: 1.1,
-        height: chimneyHeight,
-        depth: 1.1,
-      }, scene);
+      const chimney = scaledBox(`${this.id}-chimney`, 1.1, chimneyHeight, 1.1, scene);
       chimney.parent = this.root;
       markCutaway(chimney, 'roof');
       chimney.position.set(-this.width / 2 + 1.6, this.height + chimneyHeight / 2, -this.depth / 2 + 1.4);
@@ -522,18 +563,20 @@ export class BuildingEntity extends AbstractEntity {
   private buildRoof(scene: Scene, roofSurface: StandardMaterial, endSurface: StandardMaterial): void {
     if (this.roofKind === 'redents') {
       const roof = createSawtoothRoof(this.id, this.width, this.depth, this.toothCount(), this.slopeHeight, scene);
-      this.placeRoof(roof.slopes, roofSurface);
-      this.placeRoof(roof.ends, endSurface);
+      for (const mesh of roof.slopes) {
+        this.placeRoof(mesh, roofSurface);
+      }
+      for (const mesh of roof.ends) {
+        this.placeRoof(mesh, endSurface);
+      }
       const glazing = createWindowMaterial(`${this.id}-window-material`, this.windowColor, scene);
-      this.placeRoof(roof.windows, glazing);
+      for (const mesh of roof.windows) {
+        this.placeRoof(mesh, glazing);
+      }
       return;
     }
     if (this.roofKind === 'plat') {
-      const slab = MeshBuilder.CreateBox(`${this.id}-roof`, {
-        width: this.width + 0.8,
-        height: 0.2,
-        depth: this.depth + 0.8,
-      }, scene);
+      const slab = scaledBox(`${this.id}-roof`, this.width + 0.8, 0.2, this.depth + 0.8, scene);
       slab.position.y = 0.1;
       this.placeRoof(slab, roofSurface);
       return;
@@ -559,42 +602,22 @@ export class BuildingEntity extends AbstractEntity {
   }
 
   private buildTerrace(scene: Scene, deckSurface: StandardMaterial, parapetSurface: StandardMaterial): void {
-    const deck = MeshBuilder.CreateBox(`${this.id}-roof`, {
-      width: this.width - 0.4,
-      height: 0.14,
-      depth: this.depth - 0.4,
-    }, scene);
+    const deck = scaledBox(`${this.id}-roof`, this.width - 0.4, 0.14, this.depth - 0.4, scene);
     deck.position.y = 0.07;
     this.placeRoof(deck, deckSurface);
     const parapetHeight = 0.7;
     const thickness = 0.18;
-    const front = MeshBuilder.CreateBox(`${this.id}-parapet-front`, {
-      width: this.width,
-      height: parapetHeight,
-      depth: thickness,
-    }, scene);
+    const front = scaledBox(`${this.id}-parapet-front`, this.width, parapetHeight, thickness, scene);
     front.position.set(0, parapetHeight / 2, this.depth / 2 - thickness / 2);
     this.placeRoof(front, parapetSurface);
-    const back = MeshBuilder.CreateBox(`${this.id}-parapet-back`, {
-      width: this.width,
-      height: parapetHeight,
-      depth: thickness,
-    }, scene);
+    const back = scaledBox(`${this.id}-parapet-back`, this.width, parapetHeight, thickness, scene);
     back.position.set(0, parapetHeight / 2, -this.depth / 2 + thickness / 2);
     this.placeRoof(back, parapetSurface);
     const sideDepth = this.depth - thickness * 2;
-    const left = MeshBuilder.CreateBox(`${this.id}-parapet-left`, {
-      width: thickness,
-      height: parapetHeight,
-      depth: sideDepth,
-    }, scene);
+    const left = scaledBox(`${this.id}-parapet-left`, thickness, parapetHeight, sideDepth, scene);
     left.position.set(-this.width / 2 + thickness / 2, parapetHeight / 2, 0);
     this.placeRoof(left, parapetSurface);
-    const right = MeshBuilder.CreateBox(`${this.id}-parapet-right`, {
-      width: thickness,
-      height: parapetHeight,
-      depth: sideDepth,
-    }, scene);
+    const right = scaledBox(`${this.id}-parapet-right`, thickness, parapetHeight, sideDepth, scene);
     right.position.set(this.width / 2 - thickness / 2, parapetHeight / 2, 0);
     this.placeRoof(right, parapetSurface);
   }
@@ -610,11 +633,21 @@ export class BuildingEntity extends AbstractEntity {
   }
 
   protected applyHighlight(node: TransformNode, highlighted: boolean): void {
+    const scene = node.getScene();
+    if (!highlighted) {
+      this.disposeOutline();
+      setPooledHidden(scene, this.id, false);
+      return;
+    }
+    setPooledHidden(scene, this.id, true);
+    if (!this.hasOutline()) {
+      this.spawnShell(scene, false);
+    }
     for (const mesh of node.getChildMeshes()) {
-      if (isHeldNode(mesh, this.id)) {
+      if (!(mesh.metadata as { outline?: boolean } | null)?.outline) {
         continue;
       }
-      mesh.renderOutline = highlighted;
+      mesh.renderOutline = true;
       mesh.outlineColor = new Color3(1, 0.54, 0);
       mesh.outlineWidth = 0.08;
     }
@@ -663,7 +696,7 @@ function buildRoom(
 ): void {
   const wall = createMaterial(`${id}-room-wall`, '#E7E2D8', 0.05, scene);
   const floorMaterial = createMaterial(`${id}-room-floor`, '#D9C7A6', 0.08, scene);
-  const floor = MeshBuilder.CreateBox(`${id}-floor`, { width, height: 0.06, depth }, scene);
+  const floor = scaledBox(`${id}-floor`, width, 0.06, depth, scene);
   floor.parent = parent;
   floor.position.y = 0.03;
   floor.material = floorMaterial;
@@ -690,9 +723,13 @@ function paintRoomWall(
     .filter((opening) => opening.type === 'door' && opening.wall === wall)
     .map((opening) => ({ along: opening.along, width: opening.width }));
   roomPieces(span, holes).forEach((piece, index) => {
-    const mesh = horizontal
-      ? MeshBuilder.CreateBox(`${name}-${index}`, { width: piece.length, height, depth: ROOM_WALL }, scene)
-      : MeshBuilder.CreateBox(`${name}-${index}`, { width: ROOM_WALL, height, depth: piece.length }, scene);
+    const mesh = scaledBox(
+      `${name}-${index}`,
+      horizontal ? piece.length : ROOM_WALL,
+      height,
+      horizontal ? ROOM_WALL : piece.length,
+      scene,
+    );
     mesh.parent = parent;
     mesh.material = material;
     mesh.position.set(horizontal ? piece.center : sign * face, height / 2, horizontal ? sign * face : piece.center);
@@ -703,9 +740,13 @@ function paintRoomWall(
     if (lintel < 0.15 || hole.width >= span - 0.05) {
       return;
     }
-    const mesh = horizontal
-      ? MeshBuilder.CreateBox(`${name}-lintel-${index}`, { width: hole.width, height: lintel, depth: ROOM_WALL }, scene)
-      : MeshBuilder.CreateBox(`${name}-lintel-${index}`, { width: ROOM_WALL, height: lintel, depth: hole.width }, scene);
+    const mesh = scaledBox(
+      `${name}-lintel-${index}`,
+      horizontal ? hole.width : ROOM_WALL,
+      lintel,
+      horizontal ? ROOM_WALL : hole.width,
+      scene,
+    );
     mesh.parent = parent;
     mesh.material = material;
     mesh.position.set(horizontal ? hole.along : sign * face, ROOM_PASSAGE + lintel / 2, horizontal ? sign * face : hole.along);
@@ -918,6 +959,13 @@ function markCutaway(mesh: Mesh, part: 'roof' | BuildingWall): void {
   mesh.metadata = { cutaway: part };
 }
 
+/** A unit box. The size lives on `scaling`, so every copy can share one thin instance. */
+function scaledBox(name: string, width: number, height: number, depth: number, scene: Scene): Mesh {
+  const mesh = MeshBuilder.CreateBox(name, { width: 1, height: 1, depth: 1 }, scene);
+  mesh.scaling.set(width, height, depth);
+  return mesh;
+}
+
 function buildWallFace(
   parent: TransformNode,
   name: string,
@@ -937,24 +985,28 @@ function buildWallFace(
     v0: opening.bottom,
     v1: opening.bottom + opening.height,
   }));
-  const positions: number[] = [];
-  const indices: number[] = [];
-  for (const rect of solidBands(span, height, holes)) {
-    addWallQuad(positions, indices, rect.u0, rect.v0, rect.u1, rect.v1, 0, 0, axis, sign, face);
-    addWallQuad(positions, indices, rect.u0, rect.v0, rect.u1, rect.v1, WALL_THICKNESS, WALL_THICKNESS, axis, sign, face);
-  }
-  for (const hole of holes) {
-    addJamb(positions, indices, hole.u0, hole.v0, hole.u0, hole.v1, axis, sign, face);
-    addJamb(positions, indices, hole.u1, hole.v0, hole.u1, hole.v1, axis, sign, face);
-    addJamb(positions, indices, hole.u0, hole.v1, hole.u1, hole.v1, axis, sign, face);
-    if (hole.v0 > 0.02) {
-      addJamb(positions, indices, hole.u0, hole.v0, hole.u1, hole.v0, axis, sign, face);
+  const centerN = face - sign * WALL_THICKNESS / 2;
+  solidBands(span, height, holes).forEach((rect, index) => {
+    const along = rect.u1 - rect.u0;
+    const vertical = rect.v1 - rect.v0;
+    const mesh = scaledBox(
+      `${name}-${index}`,
+      axis === 'z' ? along : WALL_THICKNESS,
+      vertical,
+      axis === 'z' ? WALL_THICKNESS : along,
+      scene,
+    );
+    mesh.parent = parent;
+    mesh.material = material;
+    markCutaway(mesh, wall);
+    const centerU = (rect.u0 + rect.u1) / 2;
+    const centerV = (rect.v0 + rect.v1) / 2;
+    if (axis === 'z') {
+      mesh.position.set(centerU, centerV, centerN);
+    } else {
+      mesh.position.set(centerN, centerV, centerU);
     }
-  }
-  const mesh = meshFromQuads(name, positions, indices, scene);
-  mesh.parent = parent;
-  mesh.material = material;
-  markCutaway(mesh, wall);
+  });
 }
 
 function solidBands(
@@ -995,54 +1047,6 @@ function solidBands(
   return rects;
 }
 
-function addJamb(
-  positions: number[],
-  indices: number[],
-  u0: number,
-  v0: number,
-  u1: number,
-  v1: number,
-  axis: 'x' | 'z',
-  sign: number,
-  face: number,
-): void {
-  pushQuad(positions, indices, [
-    ...wallPoint(u0, v0, 0, axis, sign, face),
-    ...wallPoint(u1, v1, 0, axis, sign, face),
-    ...wallPoint(u1, v1, WALL_THICKNESS, axis, sign, face),
-    ...wallPoint(u0, v0, WALL_THICKNESS, axis, sign, face),
-  ]);
-}
-
-function addWallQuad(
-  positions: number[],
-  indices: number[],
-  u0: number,
-  v0: number,
-  u1: number,
-  v1: number,
-  depth0: number,
-  depth1: number,
-  axis: 'x' | 'z',
-  sign: number,
-  face: number,
-): void {
-  pushQuad(positions, indices, [
-    ...wallPoint(u0, v0, depth0, axis, sign, face),
-    ...wallPoint(u1, v0, depth0, axis, sign, face),
-    ...wallPoint(u1, v1, depth1, axis, sign, face),
-    ...wallPoint(u0, v1, depth1, axis, sign, face),
-  ]);
-}
-
-function wallPoint(u: number, v: number, depthOffset: number, axis: 'x' | 'z', sign: number, face: number): number[] {
-  const normal = face - sign * depthOffset;
-  if (axis === 'z') {
-    return [u, v, normal];
-  }
-  return [normal, v, u];
-}
-
 function addOpeningFrames(
   parent: TransformNode,
   id: string,
@@ -1080,11 +1084,9 @@ function addFrameBar(
   trim: StandardMaterial,
   wall: BuildingWall,
 ): void {
-  const bar = MeshBuilder.CreateBox(name, {
-    width: axis === 'z' ? alongSize : 0.08,
-    height: verticalSize,
-    depth: axis === 'z' ? 0.08 : alongSize,
-  }, scene);
+  const width = axis === 'z' ? alongSize : 0.08;
+  const depth = axis === 'z' ? 0.08 : alongSize;
+  const bar = scaledBox(name, width, verticalSize, depth, scene);
   bar.parent = parent;
   bar.material = trim;
   markCutaway(bar, wall);
@@ -1117,80 +1119,77 @@ function createAerialRoof(
   rise: number,
   scene: Scene,
 ): { shells: Mesh; glass: Mesh } {
-  const steps = 18;
   const overhang = 0.9;
-  const thickness = 0.08;
-  const metalSpan = width + overhang * 2;
-  const xStart = -metalSpan / 2;
-  const zFront = depth / 2 + overhang;
-  const zBack = -zFront;
-  const shellPositions: number[] = [];
-  const shellIndices: number[] = [];
-  const glassPositions: number[] = [];
-  const glassIndices: number[] = [];
-  const metalY = (x: number): number => {
-    const u = Math.min(1, Math.max(0, (x - xStart) / metalSpan));
-    return AERIAL_EAVE + rise * Math.sin(Math.PI * u);
-  };
+  const shells = unitAerialShell(`${id}-roof`, scene);
+  shells.scaling.set(width + overhang * 2, rise, depth + overhang * 2);
+  shells.position.y = AERIAL_EAVE;
+  const glass = unitAerialGlass(`${id}-roof-glass`, scene);
+  glass.scaling.set(width * 0.76, rise + AERIAL_GLASS_EXTRA, depth * 0.82);
+  glass.position.y = AERIAL_EAVE + AERIAL_GLASS_CLEARANCE;
+  return { shells, glass };
+}
 
+/** Sine vault in a unit box. Rise, span and depth are the instance scale. */
+function unitAerialShell(name: string, scene: Scene): Mesh {
+  const steps = 18;
+  const thickness = 0.04;
+  const positions: number[] = [];
+  const indices: number[] = [];
+  const heightAt = (u: number): number => Math.sin(Math.PI * u);
   for (let step = 0; step < steps; step += 1) {
     const u0 = step / steps;
     const u1 = (step + 1) / steps;
-    const xa = xStart + metalSpan * u0;
-    const xb = xStart + metalSpan * u1;
-    const ya = metalY(xa);
-    const yb = metalY(xb);
-    pushQuad(shellPositions, shellIndices, [
-      xa, ya, zFront,
-      xb, yb, zFront,
-      xb, yb, zBack,
-      xa, ya, zBack,
+    const xa = -0.5 + u0;
+    const xb = -0.5 + u1;
+    const ya = heightAt(u0);
+    const yb = heightAt(u1);
+    pushQuad(positions, indices, [
+      xa, ya, 0.5,
+      xb, yb, 0.5,
+      xb, yb, -0.5,
+      xa, ya, -0.5,
     ]);
-    pushQuad(shellPositions, shellIndices, [
-      xb, yb - thickness, zFront,
-      xa, ya - thickness, zFront,
-      xa, ya - thickness, zBack,
-      xb, yb - thickness, zBack,
+    pushQuad(positions, indices, [
+      xb, yb - thickness, 0.5,
+      xa, ya - thickness, 0.5,
+      xa, ya - thickness, -0.5,
+      xb, yb - thickness, -0.5,
     ]);
-    pushQuad(shellPositions, shellIndices, [
-      xa, ya - thickness, zFront,
-      xb, yb - thickness, zFront,
-      xb, yb, zFront,
-      xa, ya, zFront,
+    pushQuad(positions, indices, [
+      xa, ya - thickness, 0.5,
+      xb, yb - thickness, 0.5,
+      xb, yb, 0.5,
+      xa, ya, 0.5,
     ]);
-    pushQuad(shellPositions, shellIndices, [
-      xb, yb - thickness, zBack,
-      xa, ya - thickness, zBack,
-      xa, ya, zBack,
-      xb, yb, zBack,
+    pushQuad(positions, indices, [
+      xb, yb - thickness, -0.5,
+      xa, ya - thickness, -0.5,
+      xa, ya, -0.5,
+      xb, yb, -0.5,
     ]);
   }
+  return meshFromQuads(name, positions, indices, scene);
+}
 
-  const inset = width * 0.12;
-  const glassSpan = width - inset * 2;
-  const gxStart = -width / 2 + inset;
-  const glassDepth = depth * 0.82;
-  const glassFront = glassDepth / 2;
-  const glassBack = -glassFront;
+function unitAerialGlass(name: string, scene: Scene): Mesh {
+  const steps = 18;
+  const positions: number[] = [];
+  const indices: number[] = [];
   for (let step = 0; step < steps; step += 1) {
-    const v0 = step / steps;
-    const v1 = (step + 1) / steps;
-    const xa = gxStart + glassSpan * v0;
-    const xb = gxStart + glassSpan * v1;
-    const ya = metalY(xa) + AERIAL_GLASS_CLEARANCE + AERIAL_GLASS_EXTRA * Math.sin(Math.PI * v0);
-    const yb = metalY(xb) + AERIAL_GLASS_CLEARANCE + AERIAL_GLASS_EXTRA * Math.sin(Math.PI * v1);
-    pushQuad(glassPositions, glassIndices, [
-      xa, ya, glassFront,
-      xb, yb, glassFront,
-      xb, yb, glassBack,
-      xa, ya, glassBack,
+    const u0 = step / steps;
+    const u1 = (step + 1) / steps;
+    const xa = -0.5 + u0;
+    const xb = -0.5 + u1;
+    const ya = Math.sin(Math.PI * u0);
+    const yb = Math.sin(Math.PI * u1);
+    pushQuad(positions, indices, [
+      xa, ya, 0.5,
+      xb, yb, 0.5,
+      xb, yb, -0.5,
+      xa, ya, -0.5,
     ]);
   }
-
-  return {
-    shells: meshFromQuads(`${id}-roof`, shellPositions, shellIndices, scene),
-    glass: meshFromQuads(`${id}-roof-glass`, glassPositions, glassIndices, scene),
-  };
+  return meshFromQuads(name, positions, indices, scene);
 }
 
 function createMonoPitchRoof(
@@ -1200,32 +1199,39 @@ function createMonoPitchRoof(
   rise: number,
   scene: Scene,
 ): { slopes: Mesh; ends: Mesh } {
-  const halfWidth = width / 2;
-  const halfDepth = depth / 2;
-  const slopePositions: number[] = [];
-  const slopeIndices: number[] = [];
-  const endPositions: number[] = [];
-  const endIndices: number[] = [];
-  pushQuad(slopePositions, slopeIndices, [
-    -halfWidth, 0, -halfDepth,
-    halfWidth, 0, -halfDepth,
-    halfWidth, rise, halfDepth,
-    -halfWidth, rise, halfDepth,
+  const slopes = unitMonoSlope(`${id}-roof`, scene);
+  slopes.scaling.set(width, rise, depth);
+  const ends = unitMonoEnds(`${id}-roof-ends`, scene);
+  ends.scaling.set(width, rise, depth);
+  return { slopes, ends };
+}
+
+function unitMonoSlope(name: string, scene: Scene): Mesh {
+  const positions: number[] = [];
+  const indices: number[] = [];
+  pushQuad(positions, indices, [
+    -0.5, 0, -0.5,
+    0.5, 0, -0.5,
+    0.5, 1, 0.5,
+    -0.5, 1, 0.5,
   ]);
-  pushTriangle(endPositions, endIndices, [
-    -halfWidth, 0, -halfDepth,
-    -halfWidth, rise, halfDepth,
-    -halfWidth, 0, halfDepth,
+  return meshFromQuads(name, positions, indices, scene);
+}
+
+function unitMonoEnds(name: string, scene: Scene): Mesh {
+  const positions: number[] = [];
+  const indices: number[] = [];
+  pushTriangle(positions, indices, [
+    -0.5, 0, -0.5,
+    -0.5, 1, 0.5,
+    -0.5, 0, 0.5,
   ]);
-  pushTriangle(endPositions, endIndices, [
-    halfWidth, 0, halfDepth,
-    halfWidth, rise, halfDepth,
-    halfWidth, 0, -halfDepth,
+  pushTriangle(positions, indices, [
+    0.5, 0, 0.5,
+    0.5, 1, 0.5,
+    0.5, 0, -0.5,
   ]);
-  return {
-    slopes: meshFromQuads(`${id}-roof`, slopePositions, slopeIndices, scene),
-    ends: meshFromQuads(`${id}-roof-ends`, endPositions, endIndices, scene),
-  };
+  return meshFromQuads(name, positions, indices, scene);
 }
 
 function createGableRoof(
@@ -1235,38 +1241,45 @@ function createGableRoof(
   rise: number,
   scene: Scene,
 ): { slopes: Mesh; ends: Mesh } {
-  const halfWidth = width / 2;
-  const halfDepth = depth / 2;
-  const slopePositions: number[] = [];
-  const slopeIndices: number[] = [];
-  const endPositions: number[] = [];
-  const endIndices: number[] = [];
-  pushQuad(slopePositions, slopeIndices, [
-    -halfWidth, 0, halfDepth,
-    halfWidth, 0, halfDepth,
-    halfWidth, rise, 0,
-    -halfWidth, rise, 0,
+  const slopes = unitGableSlopes(`${id}-roof`, scene);
+  slopes.scaling.set(width, rise, depth);
+  const ends = unitGableEnds(`${id}-roof-ends`, scene);
+  ends.scaling.set(width, rise, depth);
+  return { slopes, ends };
+}
+
+function unitGableSlopes(name: string, scene: Scene): Mesh {
+  const positions: number[] = [];
+  const indices: number[] = [];
+  pushQuad(positions, indices, [
+    -0.5, 0, 0.5,
+    0.5, 0, 0.5,
+    0.5, 1, 0,
+    -0.5, 1, 0,
   ]);
-  pushQuad(slopePositions, slopeIndices, [
-    halfWidth, 0, -halfDepth,
-    -halfWidth, 0, -halfDepth,
-    -halfWidth, rise, 0,
-    halfWidth, rise, 0,
+  pushQuad(positions, indices, [
+    0.5, 0, -0.5,
+    -0.5, 0, -0.5,
+    -0.5, 1, 0,
+    0.5, 1, 0,
   ]);
-  pushTriangle(endPositions, endIndices, [
-    -halfWidth, 0, halfDepth,
-    -halfWidth, rise, 0,
-    -halfWidth, 0, -halfDepth,
+  return meshFromQuads(name, positions, indices, scene);
+}
+
+function unitGableEnds(name: string, scene: Scene): Mesh {
+  const positions: number[] = [];
+  const indices: number[] = [];
+  pushTriangle(positions, indices, [
+    -0.5, 0, 0.5,
+    -0.5, 1, 0,
+    -0.5, 0, -0.5,
   ]);
-  pushTriangle(endPositions, endIndices, [
-    halfWidth, 0, -halfDepth,
-    halfWidth, rise, 0,
-    halfWidth, 0, halfDepth,
+  pushTriangle(positions, indices, [
+    0.5, 0, -0.5,
+    0.5, 1, 0,
+    0.5, 0, 0.5,
   ]);
-  return {
-    slopes: meshFromQuads(`${id}-roof`, slopePositions, slopeIndices, scene),
-    ends: meshFromQuads(`${id}-roof-ends`, endPositions, endIndices, scene),
-  };
+  return meshFromQuads(name, positions, indices, scene);
 }
 
 function createSawtoothRoof(
@@ -1276,49 +1289,66 @@ function createSawtoothRoof(
   toothCount: number,
   slopeHeight: number,
   scene: Scene,
-): { slopes: Mesh; windows: Mesh; ends: Mesh } {
+): { slopes: Mesh[]; windows: Mesh[]; ends: Mesh[] } {
   const toothWidth = width / toothCount;
-  const halfDepth = depth / 2;
   const startX = -width / 2;
-  const slopePositions: number[] = [];
-  const slopeIndices: number[] = [];
-  const windowPositions: number[] = [];
-  const windowIndices: number[] = [];
-  const endPositions: number[] = [];
-  const endIndices: number[] = [];
-
+  const slopes: Mesh[] = [];
+  const windows: Mesh[] = [];
+  const ends: Mesh[] = [];
   for (let index = 0; index < toothCount; index += 1) {
-    const x0 = startX + index * toothWidth;
-    const x1 = x0 + toothWidth;
-    pushQuad(slopePositions, slopeIndices, [
-      x0, 0, -halfDepth,
-      x0, 0, halfDepth,
-      x1, slopeHeight, halfDepth,
-      x1, slopeHeight, -halfDepth,
-    ]);
-    pushQuad(windowPositions, windowIndices, [
-      x1, slopeHeight, -halfDepth,
-      x1, slopeHeight, halfDepth,
-      x1, 0, halfDepth,
-      x1, 0, -halfDepth,
-    ]);
-    pushTriangle(endPositions, endIndices, [
-      x0, 0, halfDepth,
-      x1, 0, halfDepth,
-      x1, slopeHeight, halfDepth,
-    ]);
-    pushTriangle(endPositions, endIndices, [
-      x0, 0, -halfDepth,
-      x1, slopeHeight, -halfDepth,
-      x1, 0, -halfDepth,
-    ]);
+    const slope = unitToothSlope(`${id}-roof-${index}`, scene);
+    const window = unitToothWindow(`${id}-roof-window-${index}`, scene);
+    const end = unitToothEnds(`${id}-roof-ends-${index}`, scene);
+    const x = startX + (index + 0.5) * toothWidth;
+    for (const mesh of [slope, window, end]) {
+      mesh.scaling.set(toothWidth, slopeHeight, depth);
+      mesh.position.x = x;
+    }
+    slopes.push(slope);
+    windows.push(window);
+    ends.push(end);
   }
+  return { slopes, windows, ends };
+}
 
-  return {
-    slopes: meshFromQuads(`${id}-roof`, slopePositions, slopeIndices, scene),
-    windows: meshFromQuads(`${id}-windows`, windowPositions, windowIndices, scene),
-    ends: meshFromQuads(`${id}-roof-ends`, endPositions, endIndices, scene),
-  };
+function unitToothSlope(name: string, scene: Scene): Mesh {
+  const positions: number[] = [];
+  const indices: number[] = [];
+  pushQuad(positions, indices, [
+    -0.5, 0, -0.5,
+    -0.5, 0, 0.5,
+    0.5, 1, 0.5,
+    0.5, 1, -0.5,
+  ]);
+  return meshFromQuads(name, positions, indices, scene);
+}
+
+function unitToothWindow(name: string, scene: Scene): Mesh {
+  const positions: number[] = [];
+  const indices: number[] = [];
+  pushQuad(positions, indices, [
+    0.5, 1, -0.5,
+    0.5, 1, 0.5,
+    0.5, 0, 0.5,
+    0.5, 0, -0.5,
+  ]);
+  return meshFromQuads(name, positions, indices, scene);
+}
+
+function unitToothEnds(name: string, scene: Scene): Mesh {
+  const positions: number[] = [];
+  const indices: number[] = [];
+  pushTriangle(positions, indices, [
+    -0.5, 0, 0.5,
+    0.5, 0, 0.5,
+    0.5, 1, 0.5,
+  ]);
+  pushTriangle(positions, indices, [
+    -0.5, 0, -0.5,
+    0.5, 1, -0.5,
+    0.5, 0, -0.5,
+  ]);
+  return meshFromQuads(name, positions, indices, scene);
 }
 
 function pushTriangle(positions: number[], indices: number[], corners: number[]): void {

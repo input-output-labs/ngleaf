@@ -7,6 +7,7 @@ import '@babylonjs/core/Rendering/outlineRenderer';
 import { Scene } from '@babylonjs/core/scene';
 import { AbstractEntity, EntityMetadataOptions, isHeldNode } from './abstract-entity';
 import { AnimationClip } from './animation-command';
+import { standInHighlight } from './equipment-kit';
 import { InkSlot, materialHint, reserveInk, sharedMaterial } from './scene-palette';
 import { Vec3 } from './vec3';
 
@@ -259,14 +260,14 @@ export class ScreenEntity extends AbstractEntity {
   }
 
   protected applyHighlight(node: TransformNode, highlighted: boolean): void {
-    for (const mesh of node.getChildMeshes()) {
-      if (isHeldNode(mesh, this.id)) {
-        continue;
-      }
-      mesh.renderOutline = highlighted;
-      mesh.outlineColor = new Color3(1, 0.54, 0);
-      mesh.outlineWidth = 0.02;
+    standInHighlight(node, this.id, highlighted, () => this.build(node.getScene(), true));
+    const face = this.dalle;
+    if (!face || face.isDisposed()) {
+      return;
     }
+    face.renderOutline = highlighted;
+    face.outlineColor = new Color3(1, 0.54, 0);
+    face.outlineWidth = 0.02;
   }
 
   private rebuild(): void {
@@ -310,63 +311,72 @@ export class ScreenEntity extends AbstractEntity {
     return { width, height, textureX, textureY: textureY || base.textureY };
   }
 
-  private build(scene: Scene): void {
+  private build(scene: Scene, outline = false): void {
     if (!this.root) {
       return;
     }
     const format = this.formatActuel();
-    const texture = document.createElement('canvas');
-    texture.width = format.textureX;
-    texture.height = format.textureY;
-    this.texture = texture;
-    const slot = reserveInk(scene);
-    this.inkSlot = slot;
-    if (this.kind === 'ordinateur') {
-      this.buildOrdinateur(scene, format);
-    } else if (this.kind === 'poster') {
-      this.buildPoster(scene, format);
-    } else {
-      this.buildHologramme(scene, format);
+    if (!outline) {
+      const texture = document.createElement('canvas');
+      texture.width = format.textureX;
+      texture.height = format.textureY;
+      this.texture = texture;
+      this.inkSlot = reserveInk(scene);
     }
-    this.peindre({ alpha: 1 });
+    if (this.kind === 'ordinateur') {
+      this.buildOrdinateur(scene, format, outline);
+    } else if (this.kind === 'poster') {
+      this.buildPoster(scene, format, outline);
+    } else {
+      this.buildHologramme(scene, format, outline);
+    }
+    if (!outline) {
+      this.peindre({ alpha: 1 });
+    }
   }
 
-  private buildOrdinateur(scene: Scene, format: Format): void {
+  private buildOrdinateur(scene: Scene, format: Format, outline: boolean): void {
     const coque = this.paint('coque', '#1C2126', 0.2);
     const pied = this.paint('pied', '#2A3036', 0.16);
-    const dalle = MeshBuilder.CreatePlane(`${this.id}-dalle`, { width: format.width, height: format.height }, scene);
-    dalle.parent = this.root;
-    dalle.position.set(0, 1.15, 0.04);
-    dalle.rotation.y = Math.PI;
-    this.inkSlot?.place(dalle);
-    this.dalle = dalle;
-    this.box('cadre', format.width + 0.08, format.height + 0.08, 0.05, 0, 1.15, 0, coque);
-    this.box('pied', 0.08, 0.86, 0.08, 0, 0.49, 0, pied);
-    this.box('socle', 0.36, 0.06, 0.26, 0, 0.03, 0, pied);
+    if (!outline) {
+      const dalle = MeshBuilder.CreatePlane(`${this.id}-dalle`, { width: format.width, height: format.height }, scene);
+      dalle.parent = this.root;
+      dalle.position.set(0, 1.15, 0.04);
+      dalle.rotation.y = Math.PI;
+      this.inkSlot?.place(dalle);
+      this.dalle = dalle;
+    }
+    this.box('cadre', format.width + 0.08, format.height + 0.08, 0.05, 0, 1.15, 0, coque, outline);
+    this.box('pied', 0.08, 0.86, 0.08, 0, 0.49, 0, pied, outline);
+    this.box('socle', 0.36, 0.06, 0.26, 0, 0.03, 0, pied, outline);
   }
 
-  private buildPoster(scene: Scene, format: Format): void {
+  private buildPoster(scene: Scene, format: Format, outline: boolean): void {
     const cadre = this.paint('cadre', this.frame ?? '#4A3728', 0.08);
-    const dalle = MeshBuilder.CreatePlane(`${this.id}-dalle`, { width: format.width, height: format.height }, scene);
-    dalle.parent = this.root;
-    dalle.position.set(0, 0, 0.06);
-    dalle.rotation.y = Math.PI;
-    this.inkSlot?.place(dalle);
-    this.dalle = dalle;
-    this.box('planche', format.width + 0.08, format.height + 0.08, 0.04, 0, 0, 0, cadre);
+    if (!outline) {
+      const dalle = MeshBuilder.CreatePlane(`${this.id}-dalle`, { width: format.width, height: format.height }, scene);
+      dalle.parent = this.root;
+      dalle.position.set(0, 0, 0.06);
+      dalle.rotation.y = Math.PI;
+      this.inkSlot?.place(dalle);
+      this.dalle = dalle;
+    }
+    this.box('planche', format.width + 0.08, format.height + 0.08, 0.04, 0, 0, 0, cadre, outline);
   }
 
-  private buildHologramme(scene: Scene, format: Format): void {
+  private buildHologramme(scene: Scene, format: Format, outline: boolean): void {
     const lueur = this.paint('lueur', '#1F7A8C', 0.4);
-    const dalle = MeshBuilder.CreatePlane(`${this.id}-dalle`, { width: format.width, height: format.height }, scene);
-    dalle.parent = this.root;
-    dalle.position.set(0, 1.35, 0);
-    dalle.rotation.y = Math.PI;
-    this.inkSlot?.place(dalle);
-    this.dalle = dalle;
-    this.box('socle', 0.7, 0.06, 0.4, 0, 0.04, 0, lueur);
-    this.box('rayon-gauche', 0.02, 1.1, 0.02, -0.22, 0.6, 0, lueur);
-    this.box('rayon-droit', 0.02, 1.1, 0.02, 0.22, 0.6, 0, lueur);
+    if (!outline) {
+      const dalle = MeshBuilder.CreatePlane(`${this.id}-dalle`, { width: format.width, height: format.height }, scene);
+      dalle.parent = this.root;
+      dalle.position.set(0, 1.35, 0);
+      dalle.rotation.y = Math.PI;
+      this.inkSlot?.place(dalle);
+      this.dalle = dalle;
+    }
+    this.box('socle', 0.7, 0.06, 0.4, 0, 0.04, 0, lueur, outline);
+    this.box('rayon-gauche', 0.02, 1.1, 0.02, -0.22, 0.6, 0, lueur, outline);
+    this.box('rayon-droit', 0.02, 1.1, 0.02, 0.22, 0.6, 0, lueur, outline);
   }
 
   private peindre(etat: { defilement?: number; revela?: number; balayage?: number; alpha: number }): void {
@@ -443,11 +453,21 @@ export class ScreenEntity extends AbstractEntity {
     y: number,
     z: number,
     surface: StandardMaterial,
+    outline: boolean,
   ): Mesh {
-    const mesh = MeshBuilder.CreateBox(`${this.id}-${name}`, { width, height, depth }, this.root!.getScene());
+    const mesh = MeshBuilder.CreateBox(`${this.id}-${name}`, { width: 1, height: 1, depth: 1 }, this.root!.getScene());
     mesh.parent = this.root;
     mesh.position.set(x, y, z);
+    mesh.scaling.set(width, height, depth);
     mesh.material = surface;
+    if (outline) {
+      mesh.metadata = { outline: true };
+      return mesh;
+    }
+    mesh.metadata = { pool: true, unit: true };
+    if (this.isHighlighted) {
+      mesh.isVisible = false;
+    }
     return mesh;
   }
 }

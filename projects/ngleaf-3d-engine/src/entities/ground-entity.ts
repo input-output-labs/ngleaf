@@ -1,10 +1,8 @@
-import { Color3 } from '@babylonjs/core/Maths/math.color';
-import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
-import '@babylonjs/core/Rendering/outlineRenderer';
 import { Scene } from '@babylonjs/core/scene';
 import { AbstractEntity, EntityMetadataOptions, isHeldNode } from './abstract-entity';
+import { standInHighlight } from './equipment-kit';
 import { GROUND_MATERIALS, GroundMaterialId, groundMaterial } from './ground-material';
 import { bindGround } from './scene-palette';
 import { Vec3 } from './vec3';
@@ -31,7 +29,6 @@ export class GroundEntity extends AbstractEntity {
   private materialId: GroundMaterialId;
   private zIndex: number;
   private root: TransformNode | null = null;
-  private mesh: Mesh | null = null;
 
   constructor(options: GroundEntityOptions = {}) {
     super(options);
@@ -83,7 +80,7 @@ export class GroundEntity extends AbstractEntity {
       return this;
     }
     this.width = next;
-    this.applySize();
+    this.rebuild();
     return this;
   }
 
@@ -93,7 +90,7 @@ export class GroundEntity extends AbstractEntity {
       return this;
     }
     this.depth = next;
-    this.applySize();
+    this.rebuild();
     return this;
   }
 
@@ -103,8 +100,7 @@ export class GroundEntity extends AbstractEntity {
       return this;
     }
     this.zIndex = next;
-    this.applyLayer();
-    this.paint();
+    this.rebuild();
     return this;
   }
 
@@ -114,67 +110,61 @@ export class GroundEntity extends AbstractEntity {
     }
     groundMaterial(materialId);
     this.materialId = materialId;
-    this.paint();
+    this.rebuild();
     return this;
   }
 
   protected createNode(scene: Scene): TransformNode {
-    const root = new TransformNode(this.id, scene);
-    const mesh = MeshBuilder.CreateGround(`${this.id}-surface`, { width: 1, height: 1 }, scene);
-    mesh.parent = root;
-    mesh.position.y = -0.004;
-    mesh.metadata = { map: true };
-
-    this.root = root;
-    this.mesh = mesh;
-    this.applySize();
-    this.applyLayer();
-    this.paint();
-    return root;
+    this.root = new TransformNode(this.id, scene);
+    this.spawn(scene, true);
+    return this.root;
   }
 
   protected onDetached(): void {
     this.root = null;
-    this.mesh = null;
   }
 
   protected applyHighlight(node: TransformNode, highlighted: boolean): void {
-    for (const mesh of node.getChildMeshes()) {
-      if (isHeldNode(mesh, this.id)) {
+    standInHighlight(node, this.id, highlighted, () => this.spawn(node.getScene(), false), 0.15);
+  }
+
+  private rebuild(): void {
+    if (!this.root) {
+      return;
+    }
+    this.forgetDetails();
+    const scene = this.root.getScene();
+    for (const child of [...this.root.getChildren()]) {
+      if (isHeldNode(child, this.id)) {
         continue;
       }
-      mesh.renderOutline = highlighted;
-      mesh.outlineColor = new Color3(1, 0.54, 0);
-      mesh.outlineWidth = 0.15;
+      child.dispose(false, false);
+    }
+    this.spawn(scene, true);
+    if (this.isHighlighted) {
+      this.applyHighlight(this.root, true);
     }
   }
 
-  private applyLayer(): void {
-    if (this.mesh) {
-      this.mesh.position.y = -0.012 + this.zIndex * 0.008;
-    }
-  }
-
-  private applySize(): void {
-    if (!this.mesh) {
+  /** One tiled patch. Copies with the same material and the same tile grid share a mesh. */
+  private spawn(scene: Scene, pool: boolean): void {
+    if (!this.root) {
       return;
     }
-    this.mesh.scaling.x = this.width;
-    this.mesh.scaling.z = this.depth;
-    this.applyRepeat();
-  }
-
-  private applyRepeat(): void {
-    this.paint();
-  }
-
-  private paint(): void {
-    if (!this.mesh) {
-      return;
-    }
+    const mesh = MeshBuilder.CreateGround(`${this.id}-surface`, { width: 1, height: 1 }, scene);
+    mesh.parent = this.root;
+    mesh.position.y = -0.012 + this.zIndex * 0.008;
+    mesh.scaling.x = this.width;
+    mesh.scaling.z = this.depth;
     const tile = groundMaterial(this.materialId).tileMeters;
     const index = GROUND_MATERIALS.findIndex((entry) => entry.id === this.materialId);
-    bindGround(this.mesh, Math.max(0, index), this.width / tile, this.depth / tile, this.zIndex);
+    bindGround(mesh, Math.max(0, index), this.width / tile, this.depth / tile, this.zIndex);
+    if (pool) {
+      mesh.metadata = { map: true, pool: true, poolKey: this.materialId };
+      mesh.isVisible = !this.isHighlighted;
+      return;
+    }
+    mesh.metadata = { map: true, outline: true };
   }
 }
 

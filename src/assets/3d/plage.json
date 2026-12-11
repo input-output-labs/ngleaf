@@ -1,0 +1,167 @@
+{
+  "decor": {
+    "biome": "plage",
+    "seed": 7
+  },
+  "entities": [
+    {
+      "type": "ground",
+      "id": "terrasse",
+      "name": "Deck",
+      "width": 18,
+      "depth": 14,
+      "material": "parquet",
+      "zIndex": 1,
+      "position": { "x": 0, "y": 0, "z": 1 },
+      "rotation": { "x": 0, "y": 0, "z": 0 }
+    },
+    {
+      "type": "building",
+      "id": "kiosque",
+      "name": "Kiosk",
+      "selectable": true,
+      "width": 7,
+      "depth": 5,
+      "height": 3.2,
+      "wallMaterial": "bois",
+      "roofMaterial": "bois",
+      "roof": "deux-pentes",
+      "chimney": false,
+      "openings": [
+        { "type": "door", "wall": "front", "along": 0, "width": 1.4, "height": 2.2, "sill": 0 },
+        { "type": "window", "wall": "front", "along": -2.2, "width": 1.2, "height": 1, "sill": 1.2 },
+        { "type": "window", "wall": "front", "along": 2.2, "width": 1.2, "height": 1, "sill": 1.2 }
+      ],
+      "position": { "x": 0, "y": 0, "z": 0 },
+      "rotation": { "x": 0, "y": 0, "z": 0 }
+    },
+    {
+      "type": "equipment",
+      "id": "comptoir",
+      "name": "Counter",
+      "kind": "comptoir",
+      "selectable": true,
+      "position": { "x": 0, "y": 0, "z": 0.4 },
+      "rotation": { "x": 0, "y": 3.1416, "z": 0 }
+    },
+    {
+      "type": "equipment",
+      "id": "table",
+      "name": "Table",
+      "kind": "table",
+      "selectable": true,
+      "width": 1.6,
+      "depth": 0.8,
+      "position": { "x": -5.2, "y": 0, "z": 4.2 },
+      "rotation": { "x": 0, "y": 0, "z": 0 }
+    },
+    {
+      "type": "equipment",
+      "id": "chaise",
+      "name": "Chair",
+      "kind": "chaise",
+      "chairLook": "fauteuil",
+      "selectable": true,
+      "position": { "x": -5.2, "y": 0, "z": 5.1 },
+      "rotation": { "x": 0, "y": 3.1416, "z": 0 }
+    },
+    {
+      "type": "vegetation",
+      "id": "palmier-1",
+      "name": "Palm",
+      "kind": "palmier",
+      "selectable": true,
+      "position": { "x": -7.2, "y": 0, "z": -3.5 },
+      "rotation": { "x": 0, "y": 0.3, "z": 0 }
+    },
+    {
+      "type": "vegetation",
+      "id": "palmier-2",
+      "name": "Palm 2",
+      "kind": "palmier",
+      "selectable": true,
+      "position": { "x": 7.4, "y": 0, "z": -2.8 },
+      "rotation": { "x": 0, "y": 1.1, "z": 0 }
+    },
+    {
+      "type": "vegetation",
+      "id": "fleurs",
+      "name": "Flowers",
+      "kind": "fleurs",
+      "selectable": true,
+      "position": { "x": 4.2, "y": 0, "z": 3.6 },
+      "rotation": { "x": 0, "y": 0, "z": 0 }
+    },
+    {
+      "type": "vehicle",
+      "id": "fourgon",
+      "name": "Van",
+      "kind": "fourgon",
+      "look": "creme",
+      "selectable": true,
+      "position": { "x": 8.5, "y": 0, "z": 1.2 },
+      "rotation": { "x": 0, "y": 1.5708, "z": 0 }
+    },
+    {
+      "type": "agent",
+      "id": "vendeur",
+      "name": "Vendor",
+      "selectable": true,
+      "skin": "doree",
+      "outfit": "chemise",
+      "hair": "boucles",
+      "hairColor": "chatain",
+      "corpulence": "mince",
+      "position": { "x": 0.4, "y": 0, "z": -0.6 },
+      "rotation": { "x": 0, "y": 0, "z": 0 },
+      "behaviours": [
+        {
+          "type": "habits",
+          "name": "Keeps the counter",
+          "pause": [7, 12],
+          "gestures": [
+            { "act": "play", "animation": "repos", "name": "Waits" },
+            { "act": "play", "animation": "salut", "name": "Waves" }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "agent",
+      "id": "visiteur",
+      "name": "Visitor",
+      "selectable": true,
+      "skin": "claire",
+      "outfit": "chemise",
+      "hair": "long",
+      "hairColor": "blond",
+      "corpulence": "fluette",
+      "position": { "x": -2.2, "y": 0, "z": 8.4 },
+      "rotation": { "x": 0, "y": 3.1416, "z": 0 }
+    },
+    {
+      "type": "bird",
+      "id": "mouette",
+      "name": "Gull",
+      "kind": "mouette",
+      "selectable": true,
+      "position": { "x": 3, "y": 3.2, "z": 6 },
+      "rotation": { "x": 0, "y": -0.6, "z": 0 }
+    },
+    {
+      "type": "screen",
+      "id": "affiche",
+      "name": "Sign",
+      "kind": "poster",
+      "selectable": true,
+      "text": "GLACES",
+      "fontSize": 64,
+      "ink": "#1A1D21",
+      "background": "#F0C400",
+      "width": 1.8,
+      "height": 0.7,
+      "position": { "x": 0, "y": 2.35, "z": 2.7 },
+      "rotation": { "x": 0, "y": 0, "z": 0 }
+    }
+  ]
+}

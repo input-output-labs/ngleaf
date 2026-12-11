@@ -8,6 +8,7 @@ import '@babylonjs/core/Rendering/outlineRenderer';
 import { Scene } from '@babylonjs/core/scene';
 import { EntityMetadataOptions, isHeldNode } from './abstract-entity';
 import { markDriven } from './batch-thin';
+import { setPooledHidden } from './shared-thin';
 import { AnimationClip } from './animation-command';
 import { MovableEntity } from './movable-entity';
 import { materialHint, sharedMaterial } from './scene-palette';
@@ -203,7 +204,7 @@ export class VehicleEntity extends MovableEntity {
 
   protected createNode(scene: Scene): TransformNode {
     this.root = new TransformNode(this.id, scene);
-    this.build(scene);
+    this.spawnBody(scene, true);
     return this.root;
   }
 
@@ -279,14 +280,61 @@ export class VehicleEntity extends MovableEntity {
   }
 
   protected applyHighlight(node: TransformNode, highlighted: boolean): void {
+    const scene = node.getScene();
+    if (!highlighted) {
+      this.disposeOutline();
+      setPooledHidden(scene, this.id, false);
+      return;
+    }
+    setPooledHidden(scene, this.id, true);
+    if (!this.hasOutline()) {
+      this.spawnBody(scene, false);
+    }
     for (const mesh of node.getChildMeshes()) {
-      if (isHeldNode(mesh, this.id)) {
+      if (!(mesh.metadata as { outline?: boolean } | null)?.outline) {
         continue;
       }
-      mesh.renderOutline = highlighted;
+      mesh.renderOutline = true;
       mesh.outlineColor = new Color3(1, 0.54, 0);
       mesh.outlineWidth = 0.025;
     }
+  }
+
+  /** The shared body, or a private copy used only while the vehicle is selected. */
+  private spawnBody(scene: Scene, pool: boolean): void {
+    if (!this.root) {
+      return;
+    }
+    const before = new Set(this.root.getChildMeshes());
+    this.build(scene, !pool);
+    for (const mesh of this.root.getChildMeshes()) {
+      if (before.has(mesh) || isHeldNode(mesh, this.id)) {
+        continue;
+      }
+      if (pool) {
+        mesh.metadata = { pool: true, unit: true };
+        mesh.isVisible = !this.isHighlighted;
+      } else {
+        mesh.metadata = { outline: true };
+      }
+    }
+  }
+
+  private disposeOutline(): void {
+    if (!this.root) {
+      return;
+    }
+    for (const mesh of [...this.root.getChildMeshes()]) {
+      if ((mesh.metadata as { outline?: boolean } | null)?.outline) {
+        mesh.dispose(false, false);
+      }
+    }
+  }
+
+  private hasOutline(): boolean {
+    return this.root?.getChildMeshes().some(
+      (mesh) => (mesh.metadata as { outline?: boolean } | null)?.outline,
+    ) ?? false;
   }
 
   private rebuild(): void {
@@ -307,7 +355,7 @@ export class VehicleEntity extends MovableEntity {
         child.dispose(false, false);
       }
       this.surfaces = [];
-      this.build(scene);
+      this.spawnBody(scene, true);
       for (const entity of this.getCarried()) {
         entity.setVisible(entity.isVisible);
       }
@@ -415,11 +463,11 @@ export class VehicleEntity extends MovableEntity {
     }
   }
 
-  private build(scene: Scene): void {
+  private build(scene: Scene, outline = false): void {
     if (!this.root) {
       return;
     }
-    const parts = new Parts(this.id, this.root, scene, this.surfaces, this.wheels, lookDef(this.look));
+    const parts = new Parts(this.id, this.root, scene, this.surfaces, this.wheels, lookDef(this.look), outline);
     switch (this.kind) {
       case 'camion':
         buildTruck(parts);
@@ -427,17 +475,27 @@ export class VehicleEntity extends MovableEntity {
       case 'voiture':
         buildCar(parts);
         break;
-      case 'transpalette':
-        this.attacherPortage(buildPalletJack(parts));
+      case 'transpalette': {
+        const carriage = buildPalletJack(parts);
+        if (!outline) {
+          this.attacherPortage(carriage);
+        }
         break;
-      case 'chariot':
-        this.attacherPortage(buildForklift(parts));
+      }
+      case 'chariot': {
+        const carriage = buildForklift(parts);
+        if (!outline) {
+          this.attacherPortage(carriage);
+        }
         break;
+      }
       case 'helicoptere': {
         const rotors = buildHelicopter(parts);
-        this.mainRotor = rotors.main;
-        this.tailRotor = rotors.tail;
-        this.sling = parts.pivot('sling', 0, 0.12, 0);
+        if (!outline) {
+          this.mainRotor = rotors.main;
+          this.tailRotor = rotors.tail;
+          this.sling = parts.pivot('sling', 0, 0.12, 0);
+        }
         break;
       }
       case 'bus':
@@ -455,6 +513,9 @@ export class VehicleEntity extends MovableEntity {
   }
 }
 
+const TIRE_SIDES = 16;
+const HUB_SIDES = 12;
+
 class Parts {
   constructor(
     readonly id: string,
@@ -463,6 +524,7 @@ class Parts {
     readonly surfaces: StandardMaterial[],
     readonly wheels: { node: TransformNode; radius: number }[],
     readonly look: VehicleLookDef,
+    private readonly outline = false,
   ) {}
 
   paint(suffix: string, color: string, specular: number): StandardMaterial {
@@ -481,52 +543,89 @@ class Parts {
     surface: StandardMaterial,
     parent?: TransformNode,
   ): Mesh {
-    const mesh = MeshBuilder.CreateBox(`${this.id}-${name}`, { width, height, depth }, this.scene);
+    const mesh = MeshBuilder.CreateBox(`${this.id}-${name}`, { width: 1, height: 1, depth: 1 }, this.scene);
     mesh.parent = parent ?? this.parent;
     mesh.position.set(x, y, z);
+    mesh.scaling.set(width, height, depth);
     mesh.material = surface;
     return mesh;
   }
 
   pivot(name: string, x: number, y: number, z: number): TransformNode {
-    const node = new TransformNode(`${this.id}-${name}`, this.scene);
+    return this.anchor(name, x, y, z);
+  }
+
+  /** Reuses the pivot while drawing a selection outline, so forks and blades keep moving. */
+  anchor(name: string, x: number, y: number, z: number): TransformNode {
+    const full = `${this.id}-${name}`;
+    if (this.outline) {
+      const existing = this.findPivot(full);
+      if (existing) {
+        return existing;
+      }
+    }
+    const node = new TransformNode(full, this.scene);
     node.parent = this.parent;
     node.position.set(x, y, z);
+    markDriven(node);
     return node;
   }
 
   wheel(name: string, x: number, z: number, radius: number, width: number, tire: StandardMaterial, hub: StandardMaterial): void {
-    const axle = new TransformNode(`${this.id}-${name}-axle`, this.scene);
-    axle.parent = this.parent;
-    axle.position.set(x, radius, z);
-    axle.rotation.x = Math.PI / 2;
-    markDriven(axle);
+    const axleName = `${name}-axle`;
+    let axle = this.outline ? this.findPivot(`${this.id}-${axleName}`) : null;
+    const created = !axle;
+    if (!axle) {
+      axle = new TransformNode(`${this.id}-${axleName}`, this.scene);
+      axle.parent = this.parent;
+      axle.position.set(x, radius, z);
+      axle.rotation.x = Math.PI / 2;
+      markDriven(axle);
+    }
+    this.cylinder(name, axle, radius * 2, width, tire, TIRE_SIDES);
+    this.cylinder(`${name}-hub`, axle, radius * 0.62, width + 0.03, hub, HUB_SIDES);
+    this.box(
+      `${name}-mark`,
+      Math.max(0.015, radius * 0.28),
+      width + 0.02,
+      Math.max(0.02, radius * 0.85),
+      0,
+      0,
+      radius * 0.55,
+      hub,
+      axle,
+    );
+    if (created) {
+      this.wheels.push({ node: axle, radius });
+    }
+  }
 
-    const wheel = MeshBuilder.CreateCylinder(`${this.id}-${name}`, {
-      diameter: radius * 2,
-      height: width,
-      tessellation: radius < 0.1 ? 12 : 20,
+  private cylinder(
+    name: string,
+    parent: TransformNode,
+    diameter: number,
+    height: number,
+    surface: StandardMaterial,
+    sides: number,
+  ): Mesh {
+    const mesh = MeshBuilder.CreateCylinder(`${this.id}-${name}`, {
+      diameter: 1,
+      height: 1,
+      tessellation: sides,
     }, this.scene);
-    wheel.parent = axle;
-    wheel.material = tire;
+    mesh.parent = parent;
+    mesh.scaling.set(diameter, height, diameter);
+    mesh.material = surface;
+    return mesh;
+  }
 
-    const cap = MeshBuilder.CreateCylinder(`${this.id}-${name}-hub`, {
-      diameter: radius * 0.62,
-      height: width + 0.03,
-      tessellation: 12,
-    }, this.scene);
-    cap.parent = axle;
-    cap.material = hub;
-
-    const mark = MeshBuilder.CreateBox(`${this.id}-${name}-mark`, {
-      width: Math.max(0.015, radius * 0.28),
-      height: width + 0.02,
-      depth: Math.max(0.02, radius * 0.85),
-    }, this.scene);
-    mark.parent = axle;
-    mark.position.z = radius * 0.55;
-    mark.material = hub;
-    this.wheels.push({ node: axle, radius });
+  private findPivot(full: string): TransformNode | null {
+    for (const node of this.parent.getDescendants(false)) {
+      if (node.name === full && node instanceof TransformNode && !(node instanceof Mesh)) {
+        return node;
+      }
+    }
+    return null;
   }
 }
 
@@ -735,9 +834,7 @@ function buildHelicopter(parts: Parts): { main: TransformNode; tail: TransformNo
   parts.box('strut-rear-right', 0.05, 0.82, 0.05, 0.4, 0.54, -0.62, steel);
   parts.box('mast', 0.08, 0.28, 0.08, -0.15, 1.78, 0, dark);
 
-  const main = new TransformNode(`${parts.id}-rotor`, parts.scene);
-  main.parent = parts.parent;
-  main.position.set(-0.15, 1.96, 0);
+  const main = parts.anchor('rotor', -0.15, 1.96, 0);
   parts.box('blade-a', 5.6, 0.035, 0.16, 0, 0, 0, dark, main);
   parts.box('blade-b', 0.16, 0.035, 5.6, 0, 0, 0, dark, main);
   parts.box('tip-a', 0.22, 0.04, 0.18, 2.7, 0, 0, accent, main);
@@ -745,9 +842,7 @@ function buildHelicopter(parts: Parts): { main: TransformNode; tail: TransformNo
   parts.box('tip-c', 0.18, 0.04, 0.22, 0, 0, 2.7, accent, main);
   parts.box('tip-d', 0.18, 0.04, 0.22, 0, 0, -2.7, accent, main);
 
-  const tail = new TransformNode(`${parts.id}-tail-rotor`, parts.scene);
-  tail.parent = parts.parent;
-  tail.position.set(2.55, 1.52, 0.28);
+  const tail = parts.anchor('tail-rotor', 2.55, 1.52, 0.28);
   parts.box('tail-blade-a', 0.05, 0.7, 0.08, 0, 0, 0, dark, tail);
   parts.box('tail-blade-b', 0.05, 0.08, 0.7, 0, 0, 0, dark, tail);
   return { main, tail };

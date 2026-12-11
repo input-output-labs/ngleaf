@@ -6,6 +6,9 @@ import type { BirdKind } from './bird-entity';
 import type { Behaviour } from './behaviour';
 import type { CargoKind } from './cargo-entity';
 import type { ChairLook, EquipmentKind } from './equipment-entity';
+import type { MachineKind } from './machine-entity';
+import type { CabinetKind } from './cabinet-entity';
+import type { LightKind } from './light-entity';
 import type { SceneryProp } from './scenery-entity';
 import type { ScreenKind } from './screen-entity';
 import type { VegetationKind } from './vegetation-entity';
@@ -120,14 +123,72 @@ export interface EquipmentEntityDefinition {
   width?: number;
   depth?: number;
   height?: number;
-  /** Nombre d'étages, seulement pour un rack. */
-  floors?: number;
   position?: Vec3;
   rotation?: Vec3;
-  /** Points locaux du tapis, seulement pour un convoyeur. */
+  behaviours?: Behaviour[];
+}
+
+export interface MachineEntityDefinition {
+  type: 'machine';
+  id?: string;
+  name?: string;
+  kind?: MachineKind;
+  position?: Vec3;
+  rotation?: Vec3;
+  behaviours?: Behaviour[];
+}
+
+export interface ConveyorEntityDefinition {
+  type: 'conveyor';
+  id?: string;
+  name?: string;
+  position?: Vec3;
+  rotation?: Vec3;
+  /** Points locaux du tapis. Au moins deux. */
   path?: { x: number; y?: number; z: number }[];
   /** Identifiant de l'entité qui reçoit les objets en bout de tapis. */
   transferTo?: string;
+  behaviours?: Behaviour[];
+}
+
+export interface RobotEntityDefinition {
+  type: 'robot';
+  id?: string;
+  name?: string;
+  position?: Vec3;
+  rotation?: Vec3;
+  behaviours?: Behaviour[];
+}
+
+export interface RackEntityDefinition {
+  type: 'rack';
+  id?: string;
+  name?: string;
+  width?: number;
+  /** Nombre d'étages. */
+  floors?: number;
+  position?: Vec3;
+  rotation?: Vec3;
+  behaviours?: Behaviour[];
+}
+
+export interface CabinetEntityDefinition {
+  type: 'cabinet';
+  id?: string;
+  name?: string;
+  kind?: CabinetKind;
+  position?: Vec3;
+  rotation?: Vec3;
+  behaviours?: Behaviour[];
+}
+
+export interface LightEntityDefinition {
+  type: 'light';
+  id?: string;
+  name?: string;
+  kind?: LightKind;
+  position?: Vec3;
+  rotation?: Vec3;
   behaviours?: Behaviour[];
 }
 
@@ -198,6 +259,12 @@ export type EntityDefinition = (
   | AgentEntityDefinition
   | BirdEntityDefinition
   | EquipmentEntityDefinition
+  | MachineEntityDefinition
+  | ConveyorEntityDefinition
+  | RobotEntityDefinition
+  | RackEntityDefinition
+  | CabinetEntityDefinition
+  | LightEntityDefinition
   | CargoEntityDefinition
   | VegetationEntityDefinition
   | SceneryEntityDefinition

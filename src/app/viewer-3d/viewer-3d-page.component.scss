@@ -49,6 +49,29 @@
   padding: 0.85rem 0.8rem 1rem;
 }
 
+.scenette {
+  display: flex;
+  flex-direction: column;
+  gap: 0.28rem;
+}
+
+.scenette span {
+  font-size: 0.72rem;
+  color: #b7b7c2;
+}
+
+.scenette select {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 0.42rem 0.5rem;
+  border: 1px solid #3a3a44;
+  border-radius: 10px;
+  font: inherit;
+  font-size: 0.84rem;
+  color: #f4f4f6;
+  background: #16161a;
+}
+
 .panel-head {
   display: flex;
   flex-direction: column;
@@ -451,6 +474,23 @@
   background: #26262d;
   border: 1px solid #34343c;
   border-radius: 14px;
+}
+
+.moves .multiply {
+  height: 2.5rem;
+  padding: 0 0.55rem;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: #f4f4f6;
+  font: inherit;
+  font-size: 0.85rem;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.moves .multiply:hover {
+  background: #34343c;
 }
 
 .moves .remove {

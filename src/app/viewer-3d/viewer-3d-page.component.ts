@@ -15,6 +15,15 @@ import {
   CHAIR_LOOKS,
   EQUIPMENT_KINDS,
   EquipmentEntity,
+  MACHINE_KINDS,
+  MachineEntity,
+  ConveyorEntity,
+  RobotEntity,
+  RackEntity,
+  CABINET_KINDS,
+  CabinetEntity,
+  LIGHT_KINDS,
+  LightEntity,
   BIOMES,
   BUILDING_KINDS,
   BUILDING_MATERIALS,
@@ -30,7 +39,9 @@ import {
   GROUND_MATERIALS,
   GroundEntity,
   MovableEntity,
+  EntityDefinition,
   SceneFile,
+  SceneryEntity,
   Vec3,
   biomeLabel,
   extendScene,
@@ -75,7 +86,7 @@ function vehicleIcon(kind: string): string {
 interface CatalogLeaf {
   label: string;
   icon: string;
-  type: 'cube' | 'building' | 'ground' | 'vehicle' | 'agent' | 'bird' | 'equipment' | 'cargo' | 'vegetation' | 'screen';
+  type: 'cube' | 'building' | 'ground' | 'vehicle' | 'agent' | 'bird' | 'equipment' | 'machine' | 'conveyor' | 'robot' | 'rack' | 'cabinet' | 'light' | 'cargo' | 'vegetation' | 'screen';
   kind?: string;
 }
 
@@ -85,6 +96,40 @@ interface SceneBranch {
   icon: string;
   children: SceneBranch[];
 }
+
+interface Scenette {
+  id: string;
+  label: string;
+  scene: string;
+  orchestrations: string;
+}
+
+const SCENETTES: readonly Scenette[] = [
+  {
+    id: 'atelier-1',
+    label: 'Atelier 1',
+    scene: 'assets/3d/scene.json',
+    orchestrations: 'assets/3d/orchestrations.json',
+  },
+  {
+    id: 'quai',
+    label: 'Quai',
+    scene: 'assets/3d/quai.json',
+    orchestrations: 'assets/3d/quai-orchestrations.json',
+  },
+  {
+    id: 'plage',
+    label: 'Plage',
+    scene: 'assets/3d/plage.json',
+    orchestrations: 'assets/3d/plage-orchestrations.json',
+  },
+  {
+    id: 'vide',
+    label: 'Vide',
+    scene: 'assets/3d/vide.json',
+    orchestrations: 'assets/3d/vide-orchestrations.json',
+  },
+];
 
 @Component({
   standalone: false,
@@ -109,6 +154,9 @@ export class Viewer3dPageComponent implements AfterViewInit {
   readonly agentCorpulences = AGENT_CORPULENCES;
   readonly buildingKinds = BUILDING_KINDS;
   readonly equipmentKinds = EQUIPMENT_KINDS;
+  readonly machineKinds = MACHINE_KINDS;
+  readonly cabinetKinds = CABINET_KINDS;
+  readonly lightKinds = LIGHT_KINDS;
   readonly chairLooks = CHAIR_LOOKS;
   readonly cargoKinds = CARGO_KINDS;
   readonly vegetationKinds = VEGETATION_KINDS;
@@ -129,6 +177,12 @@ export class Viewer3dPageComponent implements AfterViewInit {
     { id: 'vehicle', label: 'Vehicles', icon: 'directions_car', items: VEHICLE_KINDS.map((kind) => ({ label: kind.label, icon: vehicleIcon(kind.id), type: 'vehicle' as const, kind: kind.id })) },
     { id: 'agent', label: 'Agents', icon: 'person', items: [{ label: 'Agent', icon: 'person', type: 'agent' }] },
     { id: 'bird', label: 'Birds', icon: 'air', items: BIRD_KINDS.map((kind) => ({ label: kind.label, icon: 'air', type: 'bird' as const, kind: kind.id })) },
+    { id: 'machine', label: 'Machines', icon: 'precision_manufacturing', items: MACHINE_KINDS.map((kind) => ({ label: kind.label, icon: 'precision_manufacturing', type: 'machine' as const, kind: kind.id })) },
+    { id: 'conveyor', label: 'Conveyor', icon: 'linear_scale', items: [{ label: 'Conveyor', icon: 'linear_scale', type: 'conveyor' as const }] },
+    { id: 'robot', label: 'Robot', icon: 'smart_toy', items: [{ label: 'Robot', icon: 'smart_toy', type: 'robot' as const }] },
+    { id: 'rack', label: 'Rack', icon: 'view_week', items: [{ label: 'Rack', icon: 'view_week', type: 'rack' as const }] },
+    { id: 'cabinet', label: 'Cabinets', icon: 'inventory', items: CABINET_KINDS.map((kind) => ({ label: kind.label, icon: 'inventory', type: 'cabinet' as const, kind: kind.id })) },
+    { id: 'light', label: 'Lights', icon: 'lightbulb', items: LIGHT_KINDS.map((kind) => ({ label: kind.label, icon: 'lightbulb', type: 'light' as const, kind: kind.id })) },
     { id: 'equipment', label: 'Equipment', icon: 'build', items: EQUIPMENT_KINDS.map((kind) => ({ label: kind.label, icon: 'build', type: 'equipment' as const, kind: kind.id })) },
     { id: 'cargo', label: 'Cargo', icon: 'inventory_2', items: CARGO_KINDS.map((kind) => ({ label: kind.label, icon: 'inventory_2', type: 'cargo' as const, kind: kind.id })) },
     { id: 'vegetation', label: 'Plants', icon: 'park', items: VEGETATION_KINDS.map((kind) => ({ label: kind.label, icon: 'park', type: 'vegetation' as const, kind: kind.id })) },
@@ -138,6 +192,9 @@ export class Viewer3dPageComponent implements AfterViewInit {
   private readonly catalogOpen = new Set<string>();
   private readonly orchestrationOpen = new Set<string>();
   private dragDepth = 0;
+  readonly scenettes = SCENETTES;
+  scenetteId = SCENETTES[0].id;
+  private scenetteRequest = 0;
   readonly entities: AbstractEntity[] = [];
   hour = realHour();
   dayPlaying = true;
@@ -168,22 +225,18 @@ export class Viewer3dPageComponent implements AfterViewInit {
   ) {}
 
   ngAfterViewInit(): void {
-    forkJoin({
-      scene: this.http.get<SceneFile>('assets/3d/scene.json'),
-      orchestrations: this.http.get<OrchestrationFile>('assets/3d/orchestrations.json'),
-    }).subscribe(({ scene, orchestrations }) => {
-      this.sceneFile = scene;
-      this.orchestrations = orchestrations.orchestrations ?? [];
-      this.currentBiome = scene.decor?.biome ?? null;
-      this.decorLabel = biomeLabel(scene.decor?.biome);
-      for (const definition of extendScene(scene)) {
-        this.place(createEntity(definition));
-      }
-      this.installerPassagers(scene);
-      this.installerTransferts(scene);
-      this.frameFactory();
-      this.viewer.setBiome(this.currentBiome);
-    });
+    this.loadScenette(this.scenetteId);
+  }
+
+  chooseScenette(event: Event): void {
+    const select = event.target as HTMLSelectElement;
+    const id = select.value;
+    if (!this.scenettes.some((item) => item.id === id) || id === this.scenetteId) {
+      select.value = this.scenetteId;
+      return;
+    }
+    this.scenetteId = id;
+    this.loadScenette(id);
   }
 
   estEnCours(document: OrchestrationDocument): boolean {
@@ -398,6 +451,12 @@ export class Viewer3dPageComponent implements AfterViewInit {
       { id: 'vehicle', label: 'Vehicles', icon: 'directions_car' },
       { id: 'agent', label: 'Agents', icon: 'person' },
       { id: 'bird', label: 'Birds', icon: 'air' },
+      { id: 'machine', label: 'Machines', icon: 'precision_manufacturing' },
+      { id: 'conveyor', label: 'Conveyors', icon: 'linear_scale' },
+      { id: 'robot', label: 'Robots', icon: 'smart_toy' },
+      { id: 'rack', label: 'Racks', icon: 'view_week' },
+      { id: 'cabinet', label: 'Cabinets', icon: 'inventory' },
+      { id: 'light', label: 'Lights', icon: 'lightbulb' },
       { id: 'equipment', label: 'Equipment', icon: 'build' },
       { id: 'cargo', label: 'Cargo', icon: 'inventory_2' },
       { id: 'vegetation', label: 'Plants', icon: 'park' },
@@ -529,6 +588,7 @@ export class Viewer3dPageComponent implements AfterViewInit {
     if (payload.source === 'catalog' && payload.type) {
       const entity = this.spawnCatalog(payload.type, payload.kind, point);
       if (entity) {
+        entity.setSelectable(true);
         this.place(entity);
         this.viewer.select(entity.id);
       }
@@ -776,6 +836,30 @@ export class Viewer3dPageComponent implements AfterViewInit {
     return entity instanceof EquipmentEntity ? entity : null;
   }
 
+  asMachine(entity: AbstractEntity): MachineEntity | null {
+    return entity instanceof MachineEntity ? entity : null;
+  }
+
+  asConveyor(entity: AbstractEntity): ConveyorEntity | null {
+    return entity instanceof ConveyorEntity ? entity : null;
+  }
+
+  asRobot(entity: AbstractEntity): RobotEntity | null {
+    return entity instanceof RobotEntity ? entity : null;
+  }
+
+  asRack(entity: AbstractEntity): RackEntity | null {
+    return entity instanceof RackEntity ? entity : null;
+  }
+
+  asCabinet(entity: AbstractEntity): CabinetEntity | null {
+    return entity instanceof CabinetEntity ? entity : null;
+  }
+
+  asLight(entity: AbstractEntity): LightEntity | null {
+    return entity instanceof LightEntity ? entity : null;
+  }
+
   asCargo(entity: AbstractEntity): CargoEntity | null {
     return entity instanceof CargoEntity ? entity : null;
   }
@@ -830,6 +914,24 @@ export class Viewer3dPageComponent implements AfterViewInit {
     }
     if (entity instanceof EquipmentEntity) {
       return 'Equipment';
+    }
+    if (entity instanceof MachineEntity) {
+      return 'Machine';
+    }
+    if (entity instanceof ConveyorEntity) {
+      return 'Conveyor';
+    }
+    if (entity instanceof RobotEntity) {
+      return 'Robot';
+    }
+    if (entity instanceof RackEntity) {
+      return 'Rack';
+    }
+    if (entity instanceof CabinetEntity) {
+      return 'Cabinet';
+    }
+    if (entity instanceof LightEntity) {
+      return 'Light';
     }
     if (entity instanceof CargoEntity) {
       return 'Cargo';
@@ -966,8 +1068,16 @@ export class Viewer3dPageComponent implements AfterViewInit {
     this.updateOption(event, this.agentHairColors, agent.getHairColorId(), (value) => agent.setHairColor(value));
   }
 
-  setEquipmentKind(equipment: EquipmentEntity, event: Event): void {
-    this.updateOption(event, this.equipmentKinds, equipment.getKind(), (value) => equipment.setKind(value));
+  setMachineKind(machine: MachineEntity, event: Event): void {
+    this.updateOption(event, this.machineKinds, machine.getKind(), (value) => machine.setKind(value));
+  }
+
+  setCabinetKind(cabinet: CabinetEntity, event: Event): void {
+    this.updateOption(event, this.cabinetKinds, cabinet.getKind(), (value) => cabinet.setKind(value));
+  }
+
+  setLightKind(light: LightEntity, event: Event): void {
+    this.updateOption(event, this.lightKinds, light.getKind(), (value) => light.setKind(value));
   }
 
   setChairLook(equipment: EquipmentEntity, event: Event): void {
@@ -989,9 +1099,18 @@ export class Viewer3dPageComponent implements AfterViewInit {
     (event.target as HTMLInputElement).value = String(equipment.getHeight());
   }
 
-  setEquipmentFloors(equipment: EquipmentEntity, event: Event): void {
-    this.updatePositive(event, equipment.getFloors(), (value) => equipment.setFloors(value));
-    (event.target as HTMLInputElement).value = String(equipment.getFloors());
+  setEquipmentKind(equipment: EquipmentEntity, event: Event): void {
+    this.updateOption(event, this.equipmentKinds, equipment.getKind(), (value) => equipment.setKind(value));
+  }
+
+  setRackWidth(rack: RackEntity, event: Event): void {
+    this.updatePositive(event, rack.getWidth(), (value) => rack.setWidth(value));
+    (event.target as HTMLInputElement).value = String(rack.getWidth());
+  }
+
+  setRackFloors(rack: RackEntity, event: Event): void {
+    this.updatePositive(event, rack.getFloors(), (value) => rack.setFloors(value));
+    (event.target as HTMLInputElement).value = String(rack.getFloors());
   }
 
   trackPoint(index: number): number {
@@ -1010,10 +1129,10 @@ export class Viewer3dPageComponent implements AfterViewInit {
     return clip.id;
   }
 
-  setConveyorPoint(equipment: EquipmentEntity, index: number, axis: 'x' | 'y' | 'z', event: Event): void {
+  setConveyorPoint(conveyor: ConveyorEntity, index: number, axis: 'x' | 'y' | 'z', event: Event): void {
     const input = event.target as HTMLInputElement;
     const value = Number(input.value);
-    const path = equipment.getPath();
+    const path = conveyor.getPath();
     const point = path[index];
     if (!point || !Number.isFinite(value)) {
       if (point) {
@@ -1022,7 +1141,7 @@ export class Viewer3dPageComponent implements AfterViewInit {
       return;
     }
     path[index] = { ...point, [axis]: value };
-    equipment.setPath(path);
+    conveyor.setPath(path);
   }
 
   setCargoKind(cargo: CargoEntity, event: Event): void {
@@ -1186,6 +1305,25 @@ export class Viewer3dPageComponent implements AfterViewInit {
     this.viewer.focus(focus.x, focus.y, focus.z, focus.radius);
     this.tracked = entity;
     this.viewer.track(entity);
+  }
+
+  multiplySelected(): void {
+    const entity = this.selected;
+    if (!entity) {
+      return;
+    }
+    const origin = entity.getPosition();
+    const copies = 9;
+    const span = this.footprint(entity) + 0.8;
+    const radius = span / (2 * Math.sin(Math.PI / copies));
+    for (let index = 0; index < copies; index += 1) {
+      const angle = (index / copies) * Math.PI * 2;
+      this.place(createEntity(this.definitionOf(entity, {
+        x: origin.x + Math.cos(angle) * radius,
+        y: origin.y,
+        z: origin.z + Math.sin(angle) * radius,
+      })));
+    }
   }
 
   recolorSelected(): void {
@@ -1378,14 +1516,14 @@ export class Viewer3dPageComponent implements AfterViewInit {
     ]);
   }
 
-  setConveyorTransfer(equipment: EquipmentEntity, event: Event): void {
+  setConveyorTransfer(conveyor: ConveyorEntity, event: Event): void {
     const id = (event.target as HTMLSelectElement).value;
-    equipment.setAutoTransfer(id ? this.entityById(id) : null);
+    conveyor.setAutoTransfer(id ? this.entityById(id) : null);
   }
 
-  transferTargets(equipment: EquipmentEntity): AbstractEntity[] {
+  transferTargets(conveyor: ConveyorEntity): AbstractEntity[] {
     return this.entities
-      .filter((entity) => entity !== equipment && entity.isSelectable() && !entity.id.startsWith('decor-'))
+      .filter((entity) => entity !== conveyor && entity.isSelectable() && !entity.id.startsWith('decor-'))
       .sort((a, b) => this.transferTargetLabel(a).localeCompare(this.transferTargetLabel(b)));
   }
 
@@ -1400,14 +1538,69 @@ export class Viewer3dPageComponent implements AfterViewInit {
     return entity.id;
   }
 
+  private loadScenette(id: string): void {
+    const scenette = this.scenettes.find((item) => item.id === id);
+    if (!scenette) {
+      return;
+    }
+    const request = ++this.scenetteRequest;
+    forkJoin({
+      scene: this.http.get<SceneFile>(scenette.scene),
+      orchestrations: this.http.get<OrchestrationFile>(scenette.orchestrations),
+    }).subscribe(({ scene, orchestrations }) => {
+      if (request !== this.scenetteRequest) {
+        return;
+      }
+      this.applyScene(scene, orchestrations.orchestrations ?? []);
+    });
+  }
+
+  private applyScene(scene: SceneFile, documents: OrchestrationDocument[]): void {
+    this.orchestrationsBoucle.clear();
+    this.animationsBoucle.clear();
+    this.stopGrab();
+    this.stopTransfer();
+    this.stopGizmo();
+    this.cancelRouteDraft();
+    this.moving = null;
+    this.tracked = null;
+    this.viewer.track(null);
+    this.viewer.clear();
+    this.entities.splice(0, this.entities.length);
+    this.orchestrationsEnCours.clear();
+    this.animationsEnCours.clear();
+    this.clearRecord(this.orchestrationMessages);
+    this.clearRecord(this.animationMessages);
+    this.selected = null;
+    this.sceneFile = scene;
+    this.orchestrations = documents;
+    this.currentBiome = scene.decor?.biome ?? null;
+    this.decorLabel = biomeLabel(scene.decor?.biome);
+    for (const definition of extendScene(scene)) {
+      this.place(createEntity(definition));
+    }
+    this.installerPassagers(scene);
+    this.installerTransferts(scene);
+    this.frameFactory();
+    this.viewer.setBiome(this.currentBiome);
+  }
+
+  private clearRecord(record: Record<string, string>): void {
+    for (const key of Object.keys(record)) {
+      delete record[key];
+    }
+  }
+
   private installerTransferts(file: SceneFile): void {
     for (const definition of file.entities ?? []) {
-      if (definition.type !== 'equipment' || !definition.transferTo || !definition.id) {
+      const legacy = definition as { type: string; kind?: string; transferTo?: string; id?: string };
+      const isConveyor = legacy.type === 'conveyor' || (legacy.type === 'equipment' && legacy.kind === 'convoyeur');
+      if (!isConveyor || !legacy.transferTo || !legacy.id) {
         continue;
       }
-      const conveyor = this.entityById(definition.id);
-      const target = this.entityById(definition.transferTo);
-      if (conveyor instanceof EquipmentEntity && target) {
+      const conveyor = this.entityById(legacy.id);
+      const target = this.entityById(legacy.transferTo);
+      if (conveyor instanceof ConveyorEntity && target) {
         conveyor.setAutoTransfer(target);
       }
     }
@@ -1487,6 +1680,24 @@ export class Viewer3dPageComponent implements AfterViewInit {
     if (entity instanceof EquipmentEntity) {
       return 'equipment';
     }
+    if (entity instanceof MachineEntity) {
+      return 'machine';
+    }
+    if (entity instanceof ConveyorEntity) {
+      return 'conveyor';
+    }
+    if (entity instanceof RobotEntity) {
+      return 'robot';
+    }
+    if (entity instanceof RackEntity) {
+      return 'rack';
+    }
+    if (entity instanceof CabinetEntity) {
+      return 'cabinet';
+    }
+    if (entity instanceof LightEntity) {
+      return 'light';
+    }
     if (entity instanceof CargoEntity) {
       return 'cargo';
     }
@@ -1513,6 +1724,12 @@ export class Viewer3dPageComponent implements AfterViewInit {
       || entity instanceof AgentEntity
       || entity instanceof BirdEntity
       || entity instanceof EquipmentEntity
+      || entity instanceof MachineEntity
+      || entity instanceof ConveyorEntity
+      || entity instanceof RobotEntity
+      || entity instanceof RackEntity
+      || entity instanceof CabinetEntity
+      || entity instanceof LightEntity
       || entity instanceof CargoEntity
       || entity instanceof VegetationEntity
       || entity instanceof ScreenEntity
@@ -1536,6 +1753,18 @@ export class Viewer3dPageComponent implements AfterViewInit {
         return 'person';
       case 'bird':
         return 'air';
+      case 'machine':
+        return 'precision_manufacturing';
+      case 'conveyor':
+        return 'linear_scale';
+      case 'robot':
+        return 'smart_toy';
+      case 'rack':
+        return 'view_week';
+      case 'cabinet':
+        return 'inventory';
+      case 'light':
+        return 'lightbulb';
       case 'equipment':
         return 'build';
       case 'cargo':
@@ -1609,6 +1838,24 @@ export class Viewer3dPageComponent implements AfterViewInit {
         const found = EQUIPMENT_KINDS.find((entry) => entry.id === kind);
         return found ? new EquipmentEntity({ kind: found.id, position }) : null;
       }
+      case 'machine': {
+        const found = MACHINE_KINDS.find((entry) => entry.id === kind);
+        return found ? new MachineEntity({ kind: found.id, position }) : null;
+      }
+      case 'conveyor':
+        return new ConveyorEntity({ position });
+      case 'robot':
+        return new RobotEntity({ position });
+      case 'rack':
+        return new RackEntity({ position });
+      case 'cabinet': {
+        const found = CABINET_KINDS.find((entry) => entry.id === kind);
+        return found ? new CabinetEntity({ kind: found.id, position }) : null;
+      }
+      case 'light': {
+        const found = LIGHT_KINDS.find((entry) => entry.id === kind);
+        return found ? new LightEntity({ kind: found.id, position }) : null;
+      }
       case 'cargo': {
         const found = CARGO_KINDS.find((entry) => entry.id === kind);
         return found ? new CargoEntity({ kind: found.id, position }) : null;
@@ -1629,6 +1876,164 @@ export class Viewer3dPageComponent implements AfterViewInit {
   private place(entity: AbstractEntity): void {
     this.viewer.addEntity(entity);
     this.entities.push(entity);
+  }
+
+  /** Ground size used to keep the ten copies from overlapping. */
+  private footprint(entity: AbstractEntity): number {
+    if (entity instanceof CubeEntity) {
+      return entity.getSize();
+    }
+    if (entity instanceof BuildingEntity) {
+      return Math.max(entity.getWidth(), entity.getDepth());
+    }
+    if (entity instanceof GroundEntity) {
+      return Math.max(entity.getWidth(), entity.getDepth());
+    }
+    if (entity instanceof EquipmentEntity) {
+      return Math.max(entity.getWidth(), entity.getDepth(), 1);
+    }
+    if (entity instanceof RackEntity) {
+      return Math.max(entity.getWidth(), 1.6);
+    }
+    if (entity instanceof ConveyorEntity) {
+      const path = entity.getPath();
+      let span = 1.6;
+      for (const point of path) {
+        span = Math.max(span, Math.abs(point.x), Math.abs(point.z));
+      }
+      return span;
+    }
+    if (entity instanceof ScreenEntity) {
+      return Math.max(entity.getWidth(), 0.6);
+    }
+    return Math.max(1.2, entity.getFocus().radius / 1.6);
+  }
+
+  private definitionOf(entity: AbstractEntity, position: Vec3): EntityDefinition {
+    const pose = {
+      position,
+      rotation: entity.getRotation(),
+      selectable: entity.isSelectable(),
+      showLabel: entity.showsHoverLabel(),
+      label: entity.getHoverLabelText(),
+    };
+    if (entity instanceof CubeEntity) {
+      return { ...pose, type: 'cube', size: entity.getSize(), color: entity.getColor() };
+    }
+    if (entity instanceof BuildingEntity) {
+      return {
+        ...pose,
+        type: 'building',
+        name: entity.getName(),
+        kind: entity.getKind(),
+        width: entity.getWidth(),
+        height: entity.getHeight(),
+        depth: entity.getDepth(),
+        slopeWidth: entity.getSlopeWidth(),
+        slopeHeight: entity.getSlopeHeight(),
+        wallMaterial: entity.getWallMaterial(),
+        roofMaterial: entity.getRoofMaterial(),
+        roof: entity.getRoof(),
+        chimney: entity.hasChimney(),
+        openings: entity.getOpenings().map((opening) => ({ ...opening })),
+        windowColor: entity.getWindowColor(),
+      };
+    }
+    if (entity instanceof GroundEntity) {
+      return {
+        ...pose,
+        type: 'ground',
+        name: entity.getName(),
+        width: entity.getWidth(),
+        depth: entity.getDepth(),
+        material: entity.getMaterial(),
+        zIndex: entity.getZIndex(),
+      };
+    }
+    if (entity instanceof VehicleEntity) {
+      return { ...pose, type: 'vehicle', name: entity.getName(), kind: entity.getKind(), look: entity.getLook() };
+    }
+    if (entity instanceof AgentEntity) {
+      return {
+        ...pose,
+        type: 'agent',
+        name: entity.getName(),
+        skin: entity.getSkin(),
+        outfit: entity.getOutfit(),
+        hair: entity.getHair(),
+        hairColor: entity.getHairColorId(),
+        corpulence: entity.getCorpulence(),
+      };
+    }
+    if (entity instanceof BirdEntity) {
+      return { ...pose, type: 'bird', name: entity.getName(), kind: entity.getKind() };
+    }
+    if (entity instanceof EquipmentEntity) {
+      return {
+        ...pose,
+        type: 'equipment',
+        name: entity.getName(),
+        kind: entity.getKind(),
+        chairLook: entity.getChairLook(),
+        width: entity.getWidth(),
+        depth: entity.getDepth(),
+        height: entity.getHeight(),
+        pied: entity.getKind() === 'chargeur' ? entity.isSolid() : undefined,
+      };
+    }
+    if (entity instanceof MachineEntity) {
+      return { ...pose, type: 'machine', name: entity.getName(), kind: entity.getKind() };
+    }
+    if (entity instanceof ConveyorEntity) {
+      return {
+        ...pose,
+        type: 'conveyor',
+        name: entity.getName(),
+        path: entity.getPath().map((point) => ({ ...point })),
+        transferTo: entity.getAutoTransfer()?.id,
+      };
+    }
+    if (entity instanceof RobotEntity) {
+      return { ...pose, type: 'robot', name: entity.getName() };
+    }
+    if (entity instanceof RackEntity) {
+      return { ...pose, type: 'rack', name: entity.getName(), width: entity.getWidth(), floors: entity.getFloors() };
+    }
+    if (entity instanceof CabinetEntity) {
+      return { ...pose, type: 'cabinet', name: entity.getName(), kind: entity.getKind() };
+    }
+    if (entity instanceof LightEntity) {
+      return { ...pose, type: 'light', name: entity.getName(), kind: entity.getKind() };
+    }
+    if (entity instanceof CargoEntity) {
+      return { ...pose, type: 'cargo', name: entity.getName(), kind: entity.getKind() };
+    }
+    if (entity instanceof VegetationEntity) {
+      return { ...pose, type: 'vegetation', name: entity.getName(), kind: entity.getKind() };
+    }
+    if (entity instanceof ScreenEntity) {
+      return {
+        ...pose,
+        type: 'screen',
+        name: entity.getName(),
+        kind: entity.getKind(),
+        text: entity.getText(),
+        fontSize: entity.getFontSize(),
+        ink: entity.getInk(),
+        width: entity.getWidth(),
+        height: entity.getHeight(),
+        background: entity.getBackground(),
+      };
+    }
+    if (entity instanceof SceneryEntity) {
+      return {
+        ...pose,
+        type: 'scenery',
+        name: entity.getName(),
+        props: entity.getProps().map((prop) => ({ ...prop })),
+      };
+    }
+    return { ...pose, type: 'cube', size: 1 };
   }
 
   private updateOption<T extends string>(

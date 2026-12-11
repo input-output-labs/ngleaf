@@ -8,6 +8,7 @@ import { EntityMetadataOptions, isHeldNode } from './abstract-entity';
 import { AnimationClip } from './animation-command';
 import { MovableEntity } from './movable-entity';
 import { materialHint, sharedMaterial } from './scene-palette';
+import { setPooledHidden } from './shared-thin';
 import { Vec3 } from './vec3';
 
 export const CARGO_KINDS = [
@@ -71,7 +72,7 @@ export class CargoEntity extends MovableEntity {
 
   protected createNode(scene: Scene): TransformNode {
     this.root = new TransformNode(this.id, scene);
-    this.build(scene);
+    this.spawnBody(scene, true);
     return this.root;
   }
 
@@ -100,14 +101,61 @@ export class CargoEntity extends MovableEntity {
   }
 
   protected applyHighlight(node: TransformNode, highlighted: boolean): void {
+    const scene = node.getScene();
+    if (!highlighted) {
+      this.disposeOutline();
+      setPooledHidden(scene, this.id, false);
+      return;
+    }
+    setPooledHidden(scene, this.id, true);
+    if (!this.hasOutline()) {
+      this.spawnBody(scene, false);
+    }
     for (const mesh of node.getChildMeshes()) {
-      if (isHeldNode(mesh, this.id)) {
+      if (!(mesh.metadata as { outline?: boolean } | null)?.outline) {
         continue;
       }
-      mesh.renderOutline = highlighted;
+      mesh.renderOutline = true;
       mesh.outlineColor = new Color3(1, 0.54, 0);
       mesh.outlineWidth = 0.02;
     }
+  }
+
+  /** The shared cargo, or a private copy used only while it is selected. */
+  private spawnBody(scene: Scene, pool: boolean): void {
+    if (!this.root) {
+      return;
+    }
+    const before = new Set(this.root.getChildMeshes());
+    this.build(scene);
+    for (const mesh of this.root.getChildMeshes()) {
+      if (before.has(mesh) || isHeldNode(mesh, this.id)) {
+        continue;
+      }
+      if (pool) {
+        mesh.metadata = { pool: true, unit: true };
+        mesh.isVisible = !this.isHighlighted;
+      } else {
+        mesh.metadata = { outline: true };
+      }
+    }
+  }
+
+  private disposeOutline(): void {
+    if (!this.root) {
+      return;
+    }
+    for (const mesh of [...this.root.getChildMeshes()]) {
+      if ((mesh.metadata as { outline?: boolean } | null)?.outline) {
+        mesh.dispose(false, false);
+      }
+    }
+  }
+
+  private hasOutline(): boolean {
+    return this.root?.getChildMeshes().some(
+      (mesh) => (mesh.metadata as { outline?: boolean } | null)?.outline,
+    ) ?? false;
   }
 
   private rebuild(): void {
@@ -123,7 +171,7 @@ export class CargoEntity extends MovableEntity {
       child.dispose(false, false);
     }
     this.surfaces = [];
-    this.build(scene);
+    this.spawnBody(scene, true);
     if (this.isHighlighted) {
       this.applyHighlight(this.root, true);
     }
@@ -135,9 +183,22 @@ export class CargoEntity extends MovableEntity {
     }
     const paint = (suffix: string, color: string) => sharedMaterial(scene, color, materialHint(suffix));
     const box = (name: string, width: number, height: number, depth: number, x: number, y: number, z: number, color: string) => {
-      const mesh = MeshBuilder.CreateBox(`${this.id}-${name}`, { width, height, depth }, scene);
+      const mesh = MeshBuilder.CreateBox(`${this.id}-${name}`, { width: 1, height: 1, depth: 1 }, scene);
       mesh.parent = this.root;
       mesh.position.set(x, y, z);
+      mesh.scaling.set(width, height, depth);
+      mesh.material = paint(name, color);
+      return mesh;
+    };
+    const cylinder = (name: string, diameter: number, height: number, y: number, color: string) => {
+      const mesh = MeshBuilder.CreateCylinder(`${this.id}-${name}`, {
+        diameter: 1,
+        height: 1,
+        tessellation: 24,
+      }, scene);
+      mesh.parent = this.root;
+      mesh.position.y = y;
+      mesh.scaling.set(diameter, height, diameter);
       mesh.material = paint(name, color);
       return mesh;
     };
@@ -164,18 +225,9 @@ export class CargoEntity extends MovableEntity {
       return;
     }
     if (this.kind === 'tonneau') {
-      const body = paint('corps', '#1F4E89');
-      const hoop = paint('cercle', '#24282C');
-      const drum = MeshBuilder.CreateCylinder(`${this.id}-corps`, { diameter: 0.58, height: 0.9, tessellation: 24 }, scene);
-      drum.parent = this.root;
-      drum.position.y = 0.45;
-      drum.material = body;
-      drum.metadata = { pool: true };
+      cylinder('corps', 0.58, 0.9, 0.45, '#1F4E89');
       for (const y of [0.22, 0.7]) {
-        const band = MeshBuilder.CreateCylinder(`${this.id}-cercle-${y}`, { diameter: 0.63, height: 0.05, tessellation: 24 }, scene);
-        band.parent = this.root;
-        band.position.y = y;
-        band.material = hoop;
+        cylinder(`cercle-${y}`, 0.63, 0.05, y, '#24282C');
       }
       return;
     }

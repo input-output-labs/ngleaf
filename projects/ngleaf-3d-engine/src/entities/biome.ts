@@ -255,6 +255,16 @@ function entitySize(definition: EntityDefinition): { width: number; depth: numbe
       return { width: 0, depth: 0 };
     case 'equipment':
       return equipmentSize(definition);
+    case 'machine':
+    case 'cabinet':
+    case 'light':
+      return equipmentSize({ kind: definition.kind });
+    case 'robot':
+      return { width: 1.6, depth: 1.6 };
+    case 'conveyor':
+      return equipmentSize({ kind: 'convoyeur', path: definition.path });
+    case 'rack':
+      return equipmentSize({ kind: 'rack' });
     case 'cargo':
       return { width: 1.4, depth: 1.2 };
     case 'agent':
