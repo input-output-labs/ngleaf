@@ -1,6 +1,5 @@
 import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
-import { DynamicTexture } from '@babylonjs/core/Materials/Textures/dynamicTexture';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
@@ -8,6 +7,7 @@ import '@babylonjs/core/Rendering/outlineRenderer';
 import { Scene } from '@babylonjs/core/scene';
 import { AbstractEntity, EntityMetadataOptions, isHeldNode } from './abstract-entity';
 import { AnimationClip } from './animation-command';
+import { InkSlot, materialHint, reserveInk, sharedMaterial } from './scene-palette';
 import { Vec3 } from './vec3';
 
 export const SCREEN_KINDS = [
@@ -24,13 +24,23 @@ export interface ScreenEntityOptions extends EntityMetadataOptions {
   kind?: ScreenKind;
   text?: string;
   fontSize?: number;
+  /** Famille de police. Sinon Segoe UI. */
+  font?: string;
+  /** `center` place le texte au milieu de la dalle. */
+  align?: 'left' | 'center';
+  /** Agrandit le texte pour qu'il remplisse la dalle. */
+  fit?: boolean;
   ink?: string;
+  /** Couleur des « + ». Sans accent, ils restent de la couleur de l'encre. */
+  accent?: string;
   /** Largeur de la dalle, en mètres. Sinon celle du type. */
   width?: number;
   /** Hauteur de la dalle, en mètres. Sinon celle du type. */
   height?: number;
   /** Couleur de background. Sinon celle du type. */
   background?: string;
+  /** Couleur du cadre. Sinon celle du type. */
+  frame?: string;
   position?: Vec3;
   rotation?: Vec3;
 }
@@ -50,25 +60,35 @@ export class ScreenEntity extends AbstractEntity {
   private kind: ScreenKind;
   private text: string;
   private fontSize: number;
+  private font: string | undefined;
+  private align: 'left' | 'center';
+  private fit: boolean;
   private ink: string;
+  private accent: string | undefined;
   private width: number | undefined;
   private height: number | undefined;
   private background: string | undefined;
+  private frame: string | undefined;
   private root: TransformNode | null = null;
   private surfaces: StandardMaterial[] = [];
-  private texture: DynamicTexture | null = null;
+  private texture: HTMLCanvasElement | null = null;
+  private inkSlot: InkSlot | null = null;
   private dalle: Mesh | null = null;
-  private encreMateriau: StandardMaterial | null = null;
 
   constructor(options: ScreenEntityOptions = {}) {
     super(options);
     this.kind = resolveKind(options.kind);
     this.text = options.text ?? DEFAULT_TEXT;
     this.fontSize = clampSize(options.fontSize ?? DEFAULT_SIZE);
+    this.font = options.font?.trim() || undefined;
+    this.align = options.align === 'center' ? 'center' : 'left';
+    this.fit = options.fit === true;
     this.ink = normalizeHex(options.ink ?? defaultInk(this.kind));
+    this.accent = options.accent ? normalizeHex(options.accent, this.ink) : undefined;
     this.width = finiteOrUndefined(options.width);
     this.height = finiteOrUndefined(options.height);
     this.background = options.background ? normalizeHex(options.background, defaultFond(this.kind)) : undefined;
+    this.frame = options.frame ? normalizeHex(options.frame, '#4A3728') : undefined;
     this.name = options.name?.trim() || kindLabel(this.kind);
     if (options.position) {
       this.setPosition(options.position.x, options.position.y, options.position.z);
@@ -193,10 +213,10 @@ export class ScreenEntity extends AbstractEntity {
   }
 
   protected onDetached(): void {
-    this.texture?.dispose();
+    this.inkSlot?.release();
+    this.inkSlot = null;
     this.texture = null;
     this.dalle = null;
-    this.encreMateriau = null;
     this.root = null;
     this.surfaces = [];
     super.onDetached();
@@ -255,18 +275,15 @@ export class ScreenEntity extends AbstractEntity {
     }
     const scene = this.root.getScene();
     this.holdCarriedDuringRebuild(() => {
-      this.texture?.dispose();
+      this.inkSlot?.release();
+      this.inkSlot = null;
       this.texture = null;
       this.dalle = null;
-      this.encreMateriau = null;
       for (const child of [...this.root!.getChildren()]) {
         if (isHeldNode(child, this.id)) {
           continue;
         }
         child.dispose(false, false);
-      }
-      for (const surface of this.surfaces) {
-        surface.dispose();
       }
       this.surfaces = [];
       this.build(scene);
@@ -298,63 +315,54 @@ export class ScreenEntity extends AbstractEntity {
       return;
     }
     const format = this.formatActuel();
-    const texture = new DynamicTexture(`${this.id}-text`, { width: format.textureX, height: format.textureY }, scene, false);
-    texture.hasAlpha = this.kind === 'hologramme';
+    const texture = document.createElement('canvas');
+    texture.width = format.textureX;
+    texture.height = format.textureY;
     this.texture = texture;
-    const ink = new StandardMaterial(`${this.id}-ink`, scene);
-    ink.diffuseTexture = texture;
-    ink.emissiveTexture = texture;
-    ink.opacityTexture = this.kind === 'hologramme' ? texture : null;
-    ink.diffuseColor = Color3.White();
-    ink.emissiveColor = new Color3(0.45, 0.45, 0.45);
-    ink.specularColor = Color3.Black();
-    ink.backFaceCulling = this.kind !== 'hologramme';
-    this.surfaces.push(ink);
-    this.encreMateriau = ink;
-
+    const slot = reserveInk(scene);
+    this.inkSlot = slot;
     if (this.kind === 'ordinateur') {
-      this.buildOrdinateur(scene, format, ink);
+      this.buildOrdinateur(scene, format);
     } else if (this.kind === 'poster') {
-      this.buildPoster(scene, format, ink);
+      this.buildPoster(scene, format);
     } else {
-      this.buildHologramme(scene, format, ink);
+      this.buildHologramme(scene, format);
     }
     this.peindre({ alpha: 1 });
   }
 
-  private buildOrdinateur(scene: Scene, format: Format, ink: StandardMaterial): void {
+  private buildOrdinateur(scene: Scene, format: Format): void {
     const coque = this.paint('coque', '#1C2126', 0.2);
     const pied = this.paint('pied', '#2A3036', 0.16);
     const dalle = MeshBuilder.CreatePlane(`${this.id}-dalle`, { width: format.width, height: format.height }, scene);
     dalle.parent = this.root;
     dalle.position.set(0, 1.15, 0.04);
     dalle.rotation.y = Math.PI;
-    dalle.material = ink;
+    this.inkSlot?.place(dalle);
     this.dalle = dalle;
     this.box('cadre', format.width + 0.08, format.height + 0.08, 0.05, 0, 1.15, 0, coque);
     this.box('pied', 0.08, 0.86, 0.08, 0, 0.49, 0, pied);
     this.box('socle', 0.36, 0.06, 0.26, 0, 0.03, 0, pied);
   }
 
-  private buildPoster(scene: Scene, format: Format, ink: StandardMaterial): void {
-    const cadre = this.paint('cadre', '#4A3728', 0.08);
+  private buildPoster(scene: Scene, format: Format): void {
+    const cadre = this.paint('cadre', this.frame ?? '#4A3728', 0.08);
     const dalle = MeshBuilder.CreatePlane(`${this.id}-dalle`, { width: format.width, height: format.height }, scene);
     dalle.parent = this.root;
     dalle.position.set(0, 0, 0.06);
     dalle.rotation.y = Math.PI;
-    dalle.material = ink;
+    this.inkSlot?.place(dalle);
     this.dalle = dalle;
     this.box('planche', format.width + 0.08, format.height + 0.08, 0.04, 0, 0, 0, cadre);
   }
 
-  private buildHologramme(scene: Scene, format: Format, ink: StandardMaterial): void {
+  private buildHologramme(scene: Scene, format: Format): void {
     const lueur = this.paint('lueur', '#1F7A8C', 0.4);
-    lueur.emissiveColor = new Color3(0.15, 0.7, 0.75);
     const dalle = MeshBuilder.CreatePlane(`${this.id}-dalle`, { width: format.width, height: format.height }, scene);
     dalle.parent = this.root;
     dalle.position.set(0, 1.35, 0);
     dalle.rotation.y = Math.PI;
-    dalle.material = ink;
+    this.inkSlot?.place(dalle);
     this.dalle = dalle;
     this.box('socle', 0.7, 0.06, 0.4, 0, 0.04, 0, lueur);
     this.box('rayon-gauche', 0.02, 1.1, 0.02, -0.22, 0.6, 0, lueur);
@@ -363,35 +371,48 @@ export class ScreenEntity extends AbstractEntity {
 
   private peindre(etat: { defilement?: number; revela?: number; balayage?: number; alpha: number }): void {
     const texture = this.texture;
-    const materiau = this.encreMateriau;
-    if (!texture || !materiau) {
+    const slot = this.inkSlot;
+    if (!texture || !slot) {
       return;
     }
-    const size = texture.getSize();
-    const ctx = texture.getContext() as CanvasRenderingContext2D;
-    const width = size.width;
-    const height = size.height;
+    const ctx = texture.getContext('2d');
+    if (!ctx) {
+      return;
+    }
+    const width = texture.width;
+    const height = texture.height;
     ctx.clearRect(0, 0, width, height);
     ctx.fillStyle = this.getBackground();
     ctx.fillRect(0, 0, width, height);
     ctx.fillStyle = this.ink;
     ctx.textBaseline = 'top';
-    ctx.font = `${Math.round(this.fontSize)}px Segoe UI, Arial, sans-serif`;
+    const family = this.font ?? 'Segoe UI, Arial, sans-serif';
+    const weight = this.font ? '800 ' : '';
+    let glyph = Math.round(this.fontSize);
+    ctx.font = `${weight}${glyph}px ${family}`;
     const marge = 36;
-    const interligne = this.fontSize * 1.28;
     if (etat.defilement !== undefined) {
       const message = this.text.replace(/\s*\n\s*/g, '    ').trim() || ' ';
       const span = ctx.measureText(message).width + 80;
       const decalage = (etat.defilement % 1) * span;
-      const y = height / 2 - this.fontSize / 2;
-      ctx.fillText(message, marge - decalage, y);
-      ctx.fillText(message, marge - decalage + span, y);
+      const y = height / 2 - glyph / 2;
+      ecrireEncre(ctx, message, marge - decalage, y, this.ink, this.accent);
+      ecrireEncre(ctx, message, marge - decalage + span, y, this.ink, this.accent);
     } else {
       const visible = etat.revela === undefined ? this.text : this.text.slice(0, Math.round(this.text.length * etat.revela));
+      if (this.fit) {
+        const sample = visible.replace(/\s*\n\s*/g, ' ').trim() || ' ';
+        const measured = ctx.measureText(sample).width || 1;
+        glyph = Math.round(Math.max(12, Math.min(glyph * ((width * 0.9) / measured), height * 0.72)));
+        ctx.font = `${weight}${glyph}px ${family}`;
+      }
+      const interligne = glyph * 1.15;
       const lignes = couper(ctx, visible, width - marge * 2);
-      let y = marge;
+      const block = Math.max(lignes.length, 1) * interligne;
+      let y = this.align === 'center' ? (height - block) / 2 : marge;
       for (const ligne of lignes) {
-        ctx.fillText(ligne, marge, y);
+        const x = this.align === 'center' ? (width - ctx.measureText(ligne).width) / 2 : marge;
+        ecrireEncre(ctx, ligne, x, y, this.ink, this.accent);
         y += interligne;
       }
     }
@@ -400,19 +421,17 @@ export class ScreenEntity extends AbstractEntity {
       ctx.fillStyle = this.kind === 'hologramme' ? 'rgba(180, 255, 245, 0.45)' : 'rgba(255, 255, 255, 0.28)';
       ctx.fillRect(0, y, width, Math.max(8, height * 0.04));
     }
-    texture.update();
-    materiau.alpha = this.kind === 'hologramme' ? 0.55 + etat.alpha * 0.45 : etat.alpha;
+    slot.paint(texture);
     if (this.dalle) {
-      this.dalle.visibility = etat.alpha < 0.25 ? 0.35 : 1;
+      this.dalle.visibility = etat.alpha < 0.25
+        ? 0.35
+        : (this.kind === 'hologramme' ? 0.55 + etat.alpha * 0.45 : etat.alpha);
     }
   }
 
   private paint(suffix: string, color: string, specular: number): StandardMaterial {
-    const surface = new StandardMaterial(`${this.id}-${suffix}`, this.root!.getScene());
-    surface.diffuseColor = Color3.FromHexString(color);
-    surface.specularColor = new Color3(specular, specular, specular);
-    this.surfaces.push(surface);
-    return surface;
+    void specular;
+    return sharedMaterial(this.root!.getScene(), color, materialHint(suffix));
   }
 
   private box(
@@ -487,6 +506,30 @@ function clampSize(value: number): number {
     return DEFAULT_SIZE;
   }
   return Math.min(MAX_SIZE, Math.max(MIN_SIZE, value));
+}
+
+function ecrireEncre(
+  ctx: CanvasRenderingContext2D,
+  line: string,
+  x: number,
+  y: number,
+  ink: string,
+  accent: string | undefined,
+): void {
+  if (!accent || !line.includes('+')) {
+    ctx.fillStyle = ink;
+    ctx.fillText(line, x, y);
+    return;
+  }
+  let cursor = x;
+  for (const part of line.split(/(\+)/)) {
+    if (!part) {
+      continue;
+    }
+    ctx.fillStyle = part === '+' ? accent : ink;
+    ctx.fillText(part, cursor, y);
+    cursor += ctx.measureText(part).width;
+  }
 }
 
 function normalizeHex(value: string, fallback = '#D6FFE8'): string {

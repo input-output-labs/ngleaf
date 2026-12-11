@@ -1,5 +1,5 @@
 import { BuildingMaterialId } from './building-material';
-import type { BuildingOpening, RoofKind } from './building-entity';
+import type { BuildingKind, BuildingOpening, RoofKind } from './building-entity';
 import { GroundMaterialId } from './ground-material';
 import type { AgentCorpulence, AgentHair, AgentHairColor, AgentOutfit, AgentSkin } from './agent-entity';
 import type { BirdKind } from './bird-entity';
@@ -40,6 +40,8 @@ export interface BuildingEntityDefinition {
   type: 'building';
   id?: string;
   name?: string;
+  /** `batiment` is the hall. `salle` is an open-top room. Without a kind, the hall is used. */
+  kind?: BuildingKind;
   width: number;
   height: number;
   depth: number;
@@ -64,6 +66,7 @@ export interface GroundEntityDefinition {
   width?: number;
   depth?: number;
   material?: GroundMaterialId;
+  /** Plus grand = dessiné au-dessus. Les plans coplanaires ne clignotent pas. */
   zIndex?: number;
   position?: Vec3;
   rotation?: Vec3;
@@ -77,6 +80,7 @@ export interface VehicleEntityDefinition {
   look?: VehicleLook;
   position?: Vec3;
   rotation?: Vec3;
+  behaviours?: Behaviour[];
 }
 
 export interface AgentEntityDefinition {
@@ -111,6 +115,8 @@ export interface EquipmentEntityDefinition {
   name?: string;
   kind?: EquipmentKind;
   chairLook?: ChairLook;
+  /** `chargeur` seulement. `false` retire le pied. */
+  pied?: boolean;
   width?: number;
   depth?: number;
   height?: number;
@@ -122,6 +128,7 @@ export interface EquipmentEntityDefinition {
   path?: { x: number; y?: number; z: number }[];
   /** Identifiant de l'entité qui reçoit les objets en bout de tapis. */
   transferTo?: string;
+  behaviours?: Behaviour[];
 }
 
 export interface CargoEntityDefinition {
@@ -151,10 +158,20 @@ export interface ScreenEntityDefinition {
   kind?: ScreenKind;
   text?: string;
   fontSize?: number;
+  /** Famille de police. Sinon Segoe UI. */
+  font?: string;
+  /** `center` place le texte au milieu de la dalle. */
+  align?: 'left' | 'center';
+  /** Agrandit le texte pour qu'il remplisse la dalle. */
+  fit?: boolean;
   ink?: string;
+  /** Couleur des « + ». Sans accent, ils restent de la couleur de l'encre. */
+  accent?: string;
   width?: number;
   height?: number;
   background?: string;
+  /** Couleur du cadre. Sinon celle du type. */
+  frame?: string;
   position?: Vec3;
   rotation?: Vec3;
 }

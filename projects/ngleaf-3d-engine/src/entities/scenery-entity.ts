@@ -1,4 +1,3 @@
-import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { Matrix, Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
@@ -7,7 +6,9 @@ import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import { Scene } from '@babylonjs/core/scene';
 import { AbstractEntity, EntityMetadataOptions } from './abstract-entity';
+import { geometryKey, meshLocalMatrix } from './batch-thin';
 import { AnimationClip } from './animation-command';
+import { materialHint, sharedMaterial } from './scene-palette';
 import { Vec3 } from './vec3';
 
 export const SCENERY_KINDS = [
@@ -195,14 +196,8 @@ class Kit {
   ) {}
 
   paint(suffix: string, color: string, specular = 0.05, glow = 0): StandardMaterial {
-    const surface = new StandardMaterial(`${this.id}-${suffix}`, this.scene);
-    const rgb = Color3.FromHexString(color);
-    surface.diffuseColor = rgb;
-    surface.specularColor = new Color3(specular, specular, specular);
-    if (glow > 0) {
-      surface.emissiveColor = rgb.scale(glow);
-    }
-    return surface;
+    void specular;
+    return sharedMaterial(this.scene, color, materialHint(suffix, glow));
   }
 
   box(name: string, width: number, height: number, depth: number, x: number, y: number, z: number, surface: StandardMaterial, rotation?: Spin): void {
@@ -223,12 +218,11 @@ class Kit {
   }
 
   sphere(name: string, diameter: number, x: number, y: number, z: number, surface: StandardMaterial, scale?: Vector3): void {
-    const mesh = MeshBuilder.CreateSphere(this.next(name), { diameter, segments: 6 }, this.scene);
+    const mesh = MeshBuilder.CreateSphere(this.next(name), { diameter, segments: 4 }, this.scene);
     mesh.position.set(x, y, z);
     if (scale) {
       mesh.scaling.copyFrom(scale);
     }
-    mesh.bakeCurrentTransformIntoVertices();
     mesh.material = surface;
     this.meshes.push(mesh);
   }
@@ -237,27 +231,41 @@ class Kit {
     if (matrices.length === 0 || this.meshes.length === 0) {
       return;
     }
-    const groups = new Map<StandardMaterial, Mesh[]>();
+    const groups = new Map<string, Mesh[]>();
     for (const mesh of this.meshes) {
-      const material = mesh.material as StandardMaterial;
-      const list = groups.get(material);
+      const key = geometryKey(mesh);
+      if (!key) {
+        mesh.dispose(false, false);
+        continue;
+      }
+      const list = groups.get(key);
       if (list) {
         list.push(mesh);
       } else {
-        groups.set(material, [mesh]);
+        groups.set(key, [mesh]);
       }
     }
-    for (const [material, list] of groups) {
-      const merged = list.length === 1 ? list[0] : Mesh.MergeMeshes(list, true, true, undefined, false, false);
-      if (!merged) {
-        continue;
+    for (const list of groups.values()) {
+      const source = list[0];
+      const locals = list.map(meshLocalMatrix);
+      const instances: Matrix[] = [];
+      for (const prop of matrices) {
+        for (const local of locals) {
+          instances.push(local.multiply(prop));
+        }
       }
-      merged.parent = parent;
-      merged.material = material;
-      merged.isPickable = false;
-      merged.alwaysSelectAsActiveMesh = true;
-      merged.thinInstanceAdd(matrices);
-      merged.thinInstanceRefreshBoundingInfo(false);
+      source.parent = parent;
+      source.position.set(0, 0, 0);
+      source.rotation.set(0, 0, 0);
+      source.rotationQuaternion = null;
+      source.scaling.set(1, 1, 1);
+      source.isPickable = false;
+      source.alwaysSelectAsActiveMesh = true;
+      source.thinInstanceAdd(instances, true);
+      source.thinInstanceRefreshBoundingInfo(false);
+      for (let index = 1; index < list.length; index += 1) {
+        list[index].dispose(false, false);
+      }
     }
   }
 
@@ -266,7 +274,6 @@ class Kit {
     if (rotation) {
       mesh.rotation.set(rotation.x ?? 0, rotation.y ?? 0, rotation.z ?? 0);
     }
-    mesh.bakeCurrentTransformIntoVertices();
     this.meshes.push(mesh);
   }
 

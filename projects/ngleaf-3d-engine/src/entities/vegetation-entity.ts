@@ -7,6 +7,7 @@ import '@babylonjs/core/Rendering/outlineRenderer';
 import { Scene } from '@babylonjs/core/scene';
 import { AbstractEntity, EntityMetadataOptions, isHeldNode } from './abstract-entity';
 import { AnimationClip } from './animation-command';
+import { materialHint, sharedMaterial } from './scene-palette';
 import { Vec3 } from './vec3';
 
 export const VEGETATION_KINDS = [
@@ -116,15 +117,13 @@ export class VegetationEntity extends AbstractEntity {
     if (!this.root) {
       return;
     }
+    this.forgetDetails();
     const scene = this.root.getScene();
     for (const child of [...this.root.getChildren()]) {
       if (isHeldNode(child, this.id)) {
         continue;
       }
       child.dispose(false, false);
-    }
-    for (const surface of this.surfaces) {
-      surface.dispose();
     }
     this.surfaces = [];
     this.build(scene);
@@ -381,11 +380,8 @@ class Greens {
   ) {}
 
   paint(suffix: string, color: string, specular: number): StandardMaterial {
-    const surface = new StandardMaterial(`${this.id}-${suffix}`, this.scene);
-    surface.diffuseColor = Color3.FromHexString(color);
-    surface.specularColor = new Color3(specular, specular, specular);
-    this.surfaces.push(surface);
-    return surface;
+    void specular;
+    return sharedMaterial(this.scene, color, materialHint(suffix));
   }
 
   pivot(name: string, x: number, y: number, z: number, parent: TransformNode = this.parent): TransformNode {
@@ -461,7 +457,7 @@ class Greens {
     surface: StandardMaterial,
     parent: TransformNode = this.parent,
   ): Mesh {
-    const mesh = MeshBuilder.CreateSphere(`${this.id}-${name}`, { diameter, segments: 10 }, this.scene);
+    const mesh = MeshBuilder.CreateSphere(`${this.id}-${name}`, { diameter, segments: 4 }, this.scene);
     mesh.parent = parent;
     mesh.position.set(x, y, z);
     mesh.material = surface;

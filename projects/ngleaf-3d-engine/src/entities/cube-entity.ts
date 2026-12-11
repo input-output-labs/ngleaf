@@ -8,6 +8,7 @@ import '@babylonjs/core/Rendering/outlineRenderer';
 import { Scene } from '@babylonjs/core/scene';
 import { AbstractEntity, EntityMetadataOptions } from './abstract-entity';
 import { AnimationClip } from './animation-command';
+import { sharedMaterial } from './scene-palette';
 import { Vec3 } from './vec3';
 
 export interface CubeEntityOptions extends EntityMetadataOptions {
@@ -53,9 +54,9 @@ export class CubeEntity extends AbstractEntity {
 
   setColor(color: string): this {
     this.color = normalizeHex(color);
-    if (this.material) {
-      this.material.diffuseColor = Color3.FromHexString(this.color);
-      this.material.emissiveColor = this.isHighlighted ? this.highlightColor() : Color3.Black();
+    if (this.mesh) {
+      this.material = sharedMaterial(this.mesh.getScene(), this.color);
+      this.mesh.material = this.material;
     }
     return this;
   }
@@ -76,9 +77,7 @@ export class CubeEntity extends AbstractEntity {
     const mesh = MeshBuilder.CreateBox(this.id, { size: 1 }, scene);
     mesh.scaling.setAll(this.size);
 
-    const material = new StandardMaterial(`${this.id}-material`, scene);
-    material.diffuseColor = Color3.FromHexString(this.color);
-    material.specularColor = new Color3(0.08, 0.08, 0.08);
+    const material = sharedMaterial(scene, this.color);
     mesh.material = material;
 
     this.mesh = mesh;
@@ -93,9 +92,6 @@ export class CubeEntity extends AbstractEntity {
     node.renderOutline = highlighted;
     node.outlineColor = new Color3(1, 0.54, 0);
     node.outlineWidth = 0.06;
-    if (this.material) {
-      this.material.emissiveColor = highlighted ? this.highlightColor() : Color3.Black();
-    }
   }
 
   protected clips(): AnimationClip[] {
@@ -113,9 +109,6 @@ export class CubeEntity extends AbstractEntity {
     this.material = null;
   }
 
-  private highlightColor(): Color3 {
-    return Color3.FromHexString(this.color).scale(0.45);
-  }
 }
 
 function normalizeHex(color: string): string {

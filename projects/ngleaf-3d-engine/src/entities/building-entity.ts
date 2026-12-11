@@ -9,10 +9,18 @@ import '@babylonjs/core/Rendering/outlineRenderer';
 import { Scene } from '@babylonjs/core/scene';
 import { AbstractEntity, EntityMetadataOptions, isHeldNode } from './abstract-entity';
 import { BuildingMaterialId, buildingMaterial } from './building-material';
+import { materialHint, sharedMaterial } from './scene-palette';
 import { Vec3 } from './vec3';
 
 export type BuildingWall = 'front' | 'back' | 'left' | 'right';
 export type BuildingOpeningKind = 'door' | 'window';
+
+export const BUILDING_KINDS = [
+  { id: 'batiment', label: 'Building' },
+  { id: 'salle', label: 'Room' },
+] as const;
+
+export type BuildingKind = (typeof BUILDING_KINDS)[number]['id'];
 
 export interface BuildingOpening {
   type: BuildingOpeningKind;
@@ -41,6 +49,7 @@ export const ROOF_KINDS = [
   { id: 'terrasse', label: 'Terrace roof' },
   { id: 'pente', label: 'Single slope' },
   { id: 'deux-pentes', label: 'Double slope' },
+  { id: 'voiles', label: 'Aerial sails' },
 ] as const;
 
 export type RoofKind = (typeof ROOF_KINDS)[number]['id'];
@@ -51,6 +60,8 @@ export type VisionBatiment = 'zoom' | 'toit' | 'coupe';
 export interface BuildingEntityOptions extends EntityMetadataOptions {
   id?: string;
   name?: string;
+  /** `batiment` is the hall. `salle` is an open-top room. Without a kind, the hall is used. */
+  kind?: BuildingKind;
   width: number;
   height: number;
   depth: number;
@@ -74,12 +85,16 @@ const DEFAULT_WINDOW_COLOR = '#C5E6F5';
 const DEFAULT_SLOPE_WIDTH = 3;
 const DEFAULT_SLOPE_HEIGHT = 2.5;
 const MAX_TEETH = 40;
+const AERIAL_EAVE = 0.28;
+const AERIAL_GLASS_CLEARANCE = 0.95;
+const AERIAL_GLASS_EXTRA = 1.2;
 
 export class BuildingEntity extends AbstractEntity {
   private readonly name: string;
-  private readonly width: number;
-  private readonly height: number;
-  private readonly depth: number;
+  private kind: BuildingKind;
+  private width: number;
+  private height: number;
+  private depth: number;
   private slopeWidth: number;
   private slopeHeight: number;
   private wallMaterialId: BuildingMaterialId;
@@ -93,10 +108,16 @@ export class BuildingEntity extends AbstractEntity {
 
   constructor(options: BuildingEntityOptions) {
     super(options);
-    this.name = options.name?.trim() || 'Bâtiment';
+    this.kind = resolveBuildingKind(options.kind);
+    this.name = options.name?.trim() || (this.kind === 'salle' ? 'Room' : 'Bâtiment');
     this.width = requirePositive(options.width, 'width');
     this.height = requirePositive(options.height, 'height');
     this.depth = requirePositive(options.depth, 'depth');
+    if (this.kind === 'salle') {
+      this.width = clampRange(this.width, 2, 24, 6);
+      this.depth = clampRange(this.depth, 2, 24, 5);
+      this.height = clampRange(this.height, 2.2, 4.5, 2.6);
+    }
     this.slopeWidth = requirePositive(options.slopeWidth ?? DEFAULT_SLOPE_WIDTH, 'slopeWidth');
     this.slopeHeight = requirePositive(options.slopeHeight ?? DEFAULT_SLOPE_HEIGHT, 'slopeHeight');
     this.wallMaterialId = resolveMaterial(options.wallMaterial, DEFAULT_WALL_MATERIAL);
@@ -105,7 +126,9 @@ export class BuildingEntity extends AbstractEntity {
     this.chimney = options.chimney ?? true;
     this.openings = options.openings
       ? options.openings.map((opening) => normalizeOpening(opening))
-      : defaultOpenings(this.width, this.height, this.depth, options.doors ?? true, options.windows ?? true);
+      : this.kind === 'salle'
+        ? [{ type: 'door', wall: 'front', along: 0, width: 1.4, height: 2.2, sill: 0 }]
+        : defaultOpenings(this.width, this.height, this.depth, options.doors ?? true, options.windows ?? true);
     this.windowColor = normalizeHex(options.windowColor ?? DEFAULT_WINDOW_COLOR);
     if (options.position) {
       this.setPosition(options.position.x, options.position.y, options.position.z);
@@ -133,11 +156,45 @@ export class BuildingEntity extends AbstractEntity {
 
   /** Walls only. Each door is a gap a route can use to enter or leave. */
   override solidParts(): { localX: number; localZ: number; halfX: number; halfZ: number }[] {
+    if (this.kind === 'salle') {
+      return roomWalls(this.width, this.depth, this.openings);
+    }
     return buildingWalls(this.width, this.depth, this.openings);
   }
 
   getName(): string {
     return this.name;
+  }
+
+  getKind(): BuildingKind {
+    return this.kind;
+  }
+
+  setKind(kind: BuildingKind): this {
+    const next = resolveBuildingKind(kind);
+    if (next === this.kind) {
+      return this;
+    }
+    this.kind = next;
+    if (next === 'salle') {
+      this.width = clampRange(this.width, 2, 24, 6);
+      this.depth = clampRange(this.depth, 2, 24, 5);
+      this.height = clampRange(this.height, 2.2, 4.5, 2.6);
+    }
+    this.rebuild();
+    return this;
+  }
+
+  setWidth(width: number): this {
+    return this.resize('width', width);
+  }
+
+  setDepth(depth: number): this {
+    return this.resize('depth', depth);
+  }
+
+  setHeight(height: number): this {
+    return this.resize('height', height);
   }
 
   getWidth(): number {
@@ -295,7 +352,7 @@ export class BuildingEntity extends AbstractEntity {
   /**
    * Découpe le bâtiment selon le mode de vision.
    * `zoom` cache le toit, et le mur devant la caméra, seulement de près.
-   * `toit` cache le toit en permanence. `coupe` cache aussi les murs du côté de la caméra.
+   * `toit` cache le toit en permanence. `coupe` cache le mur le plus face à la caméra.
    */
   revealInterior(cameraWorld: Vector3, mode: VisionBatiment = 'zoom'): void {
     if (!this.root) {
@@ -317,10 +374,24 @@ export class BuildingEntity extends AbstractEntity {
     const openRoof = mode === 'toit' || mode === 'coupe' || this.interiorOpen;
     const margin = 0.6;
     const near = mode === 'zoom' && this.interiorOpen;
-    const hideFront = mode === 'coupe' ? local.z >= 0 : near && local.z > this.depth / 2 - margin;
-    const hideBack = mode === 'coupe' ? local.z < 0 : near && local.z < -this.depth / 2 + margin;
-    const hideRight = mode === 'coupe' ? local.x >= 0 : near && local.x > this.width / 2 - margin;
-    const hideLeft = mode === 'coupe' ? local.x < 0 : near && local.x < -this.width / 2 + margin;
+    let hideFront = false;
+    let hideBack = false;
+    let hideRight = false;
+    let hideLeft = false;
+    if (mode === 'coupe') {
+      if (Math.abs(local.x) > Math.abs(local.z)) {
+        hideRight = local.x >= 0;
+        hideLeft = local.x < 0;
+      } else {
+        hideFront = local.z >= 0;
+        hideBack = local.z < 0;
+      }
+    } else if (near) {
+      hideFront = local.z > this.depth / 2 - margin;
+      hideBack = local.z < -this.depth / 2 + margin;
+      hideRight = local.x > this.width / 2 - margin;
+      hideLeft = local.x < -this.width / 2 + margin;
+    }
     for (const mesh of this.root.getChildMeshes()) {
       const part = (mesh.metadata as { cutaway?: string } | null)?.cutaway;
       if (part === 'roof') {
@@ -351,12 +422,13 @@ export class BuildingEntity extends AbstractEntity {
     if (!this.root) {
       return;
     }
+    this.forgetDetails();
     const scene = this.root.getScene();
     for (const child of [...this.root.getChildMeshes()]) {
       if (isHeldNode(child, this.id)) {
         continue;
       }
-      child.dispose(false, true);
+      child.dispose(false, false);
     }
     this.buildGeometry(scene);
     if (this.isHighlighted) {
@@ -371,6 +443,10 @@ export class BuildingEntity extends AbstractEntity {
     if (this.roofKind === 'terrasse') {
       return 0.85;
     }
+    if (this.roofKind === 'voiles') {
+      const rise = Math.max(this.slopeHeight, 2.2);
+      return AERIAL_EAVE + rise + AERIAL_GLASS_CLEARANCE + AERIAL_GLASS_EXTRA;
+    }
     return this.slopeHeight;
   }
 
@@ -382,8 +458,24 @@ export class BuildingEntity extends AbstractEntity {
     return this.width / this.toothCount();
   }
 
+  private resize(axis: 'width' | 'depth' | 'height', value: number): this {
+    const next = this.kind === 'salle'
+      ? clampRange(value, axis === 'height' ? 2.2 : 2, axis === 'height' ? 4.5 : 24, this[axis])
+      : requirePositive(value, axis);
+    if (next === this[axis]) {
+      return this;
+    }
+    this[axis] = next;
+    this.rebuild();
+    return this;
+  }
+
   private buildGeometry(scene: Scene): void {
     if (!this.root) {
+      return;
+    }
+    if (this.kind === 'salle') {
+      buildRoom(this.root, this.id, this.width, this.height, this.depth, this.openings, scene);
       return;
     }
 
@@ -448,6 +540,15 @@ export class BuildingEntity extends AbstractEntity {
     }
     if (this.roofKind === 'terrasse') {
       this.buildTerrace(scene, roofSurface, endSurface);
+      return;
+    }
+    if (this.roofKind === 'voiles') {
+      const rise = Math.max(this.slopeHeight, 2.2);
+      const roof = createAerialRoof(this.id, this.width, this.depth, rise, scene);
+      const metal = createMaterial(`${this.id}-roof-metal`, '#C5CCD4', 0.95, scene);
+      this.placeRoof(roof.shells, metal);
+      const glass = createMaterial(`${this.id}-roof-glass-material`, '#9FCFEA', 0.9, scene);
+      this.placeRoof(roof.glass, glass);
       return;
     }
     const pitched = this.roofKind === 'pente'
@@ -545,6 +646,127 @@ function doorGaps(openings: BuildingOpening[], wall: BuildingWall): [number, num
     .filter((opening) => opening.type === 'door' && opening.wall === wall)
     .map((opening) => [opening.along - opening.width / 2, opening.along + opening.width / 2] as [number, number])
     .sort((left, right) => left[0] - right[0]);
+}
+
+const ROOM_PASSAGE = 2.2;
+const ROOM_WALL = 0.12;
+
+/** Salle ouverte : un sol et quatre murs. Chaque porte est un passage. */
+function buildRoom(
+  parent: TransformNode,
+  id: string,
+  width: number,
+  height: number,
+  depth: number,
+  openings: BuildingOpening[],
+  scene: Scene,
+): void {
+  const wall = createMaterial(`${id}-room-wall`, '#E7E2D8', 0.05, scene);
+  const floorMaterial = createMaterial(`${id}-room-floor`, '#D9C7A6', 0.08, scene);
+  const floor = MeshBuilder.CreateBox(`${id}-floor`, { width, height: 0.06, depth }, scene);
+  floor.parent = parent;
+  floor.position.y = 0.03;
+  floor.material = floorMaterial;
+  paintRoomWall(parent, `${id}-back`, width, height, openings, 'back', true, -1, depth / 2 - ROOM_WALL / 2, scene, wall);
+  paintRoomWall(parent, `${id}-front`, width, height, openings, 'front', true, 1, depth / 2 - ROOM_WALL / 2, scene, wall);
+  paintRoomWall(parent, `${id}-left`, depth, height, openings, 'left', false, -1, width / 2 - ROOM_WALL / 2, scene, wall);
+  paintRoomWall(parent, `${id}-right`, depth, height, openings, 'right', false, 1, width / 2 - ROOM_WALL / 2, scene, wall);
+}
+
+function paintRoomWall(
+  parent: TransformNode,
+  name: string,
+  span: number,
+  height: number,
+  openings: BuildingOpening[],
+  wall: BuildingWall,
+  horizontal: boolean,
+  sign: number,
+  face: number,
+  scene: Scene,
+  material: StandardMaterial,
+): void {
+  const holes = openings
+    .filter((opening) => opening.type === 'door' && opening.wall === wall)
+    .map((opening) => ({ along: opening.along, width: opening.width }));
+  roomPieces(span, holes).forEach((piece, index) => {
+    const mesh = horizontal
+      ? MeshBuilder.CreateBox(`${name}-${index}`, { width: piece.length, height, depth: ROOM_WALL }, scene)
+      : MeshBuilder.CreateBox(`${name}-${index}`, { width: ROOM_WALL, height, depth: piece.length }, scene);
+    mesh.parent = parent;
+    mesh.material = material;
+    mesh.position.set(horizontal ? piece.center : sign * face, height / 2, horizontal ? sign * face : piece.center);
+    markCutaway(mesh, wall);
+  });
+  holes.forEach((hole, index) => {
+    const lintel = height - ROOM_PASSAGE;
+    if (lintel < 0.15 || hole.width >= span - 0.05) {
+      return;
+    }
+    const mesh = horizontal
+      ? MeshBuilder.CreateBox(`${name}-lintel-${index}`, { width: hole.width, height: lintel, depth: ROOM_WALL }, scene)
+      : MeshBuilder.CreateBox(`${name}-lintel-${index}`, { width: ROOM_WALL, height: lintel, depth: hole.width }, scene);
+    mesh.parent = parent;
+    mesh.material = material;
+    mesh.position.set(horizontal ? hole.along : sign * face, ROOM_PASSAGE + lintel / 2, horizontal ? sign * face : hole.along);
+    markCutaway(mesh, wall);
+  });
+}
+
+function roomPieces(span: number, holes: { along: number; width: number }[]): { center: number; length: number }[] {
+  const half = span / 2;
+  const cuts = holes
+    .map((hole) => ({
+      start: Math.max(-half, hole.along - hole.width / 2),
+      end: Math.min(half, hole.along + hole.width / 2),
+    }))
+    .filter((hole) => hole.end - hole.start > 0.05)
+    .sort((left, right) => left.start - right.start);
+  const pieces: { center: number; length: number }[] = [];
+  let cursor = -half;
+  for (const cut of cuts) {
+    if (cut.start > cursor + 0.04) {
+      pieces.push({ center: (cursor + cut.start) / 2, length: cut.start - cursor });
+    }
+    cursor = Math.max(cursor, cut.end);
+  }
+  if (half > cursor + 0.04) {
+    pieces.push({ center: (cursor + half) / 2, length: half - cursor });
+  }
+  return pieces;
+}
+
+function roomWalls(
+  width: number,
+  depth: number,
+  openings: BuildingOpening[],
+): { localX: number; localZ: number; halfX: number; halfZ: number }[] {
+  const half = ROOM_WALL / 2;
+  return [
+    ...roomCollision(width, openings, 'back', true, -1, depth / 2, half),
+    ...roomCollision(width, openings, 'front', true, 1, depth / 2, half),
+    ...roomCollision(depth, openings, 'left', false, -1, width / 2, half),
+    ...roomCollision(depth, openings, 'right', false, 1, width / 2, half),
+  ];
+}
+
+function roomCollision(
+  span: number,
+  openings: BuildingOpening[],
+  wall: BuildingWall,
+  horizontal: boolean,
+  sign: number,
+  face: number,
+  halfThickness: number,
+): { localX: number; localZ: number; halfX: number; halfZ: number }[] {
+  const holes = openings
+    .filter((opening) => opening.type === 'door' && opening.wall === wall)
+    .map((opening) => ({ along: opening.along, width: opening.width }));
+  return roomPieces(span, holes).map((piece) => (
+    horizontal
+      ? { localX: piece.center, localZ: sign * face, halfX: piece.length / 2, halfZ: halfThickness }
+      : { localX: sign * face, localZ: piece.center, halfX: halfThickness, halfZ: piece.length / 2 }
+  ));
 }
 
 function splitWall(
@@ -888,6 +1110,89 @@ function placeRow(span: number, size: number, gap: number, margin: number): numb
   return Array.from({ length: count }, (_, index) => start + index * (size + gap));
 }
 
+function createAerialRoof(
+  id: string,
+  width: number,
+  depth: number,
+  rise: number,
+  scene: Scene,
+): { shells: Mesh; glass: Mesh } {
+  const steps = 18;
+  const overhang = 0.9;
+  const thickness = 0.08;
+  const metalSpan = width + overhang * 2;
+  const xStart = -metalSpan / 2;
+  const zFront = depth / 2 + overhang;
+  const zBack = -zFront;
+  const shellPositions: number[] = [];
+  const shellIndices: number[] = [];
+  const glassPositions: number[] = [];
+  const glassIndices: number[] = [];
+  const metalY = (x: number): number => {
+    const u = Math.min(1, Math.max(0, (x - xStart) / metalSpan));
+    return AERIAL_EAVE + rise * Math.sin(Math.PI * u);
+  };
+
+  for (let step = 0; step < steps; step += 1) {
+    const u0 = step / steps;
+    const u1 = (step + 1) / steps;
+    const xa = xStart + metalSpan * u0;
+    const xb = xStart + metalSpan * u1;
+    const ya = metalY(xa);
+    const yb = metalY(xb);
+    pushQuad(shellPositions, shellIndices, [
+      xa, ya, zFront,
+      xb, yb, zFront,
+      xb, yb, zBack,
+      xa, ya, zBack,
+    ]);
+    pushQuad(shellPositions, shellIndices, [
+      xb, yb - thickness, zFront,
+      xa, ya - thickness, zFront,
+      xa, ya - thickness, zBack,
+      xb, yb - thickness, zBack,
+    ]);
+    pushQuad(shellPositions, shellIndices, [
+      xa, ya - thickness, zFront,
+      xb, yb - thickness, zFront,
+      xb, yb, zFront,
+      xa, ya, zFront,
+    ]);
+    pushQuad(shellPositions, shellIndices, [
+      xb, yb - thickness, zBack,
+      xa, ya - thickness, zBack,
+      xa, ya, zBack,
+      xb, yb, zBack,
+    ]);
+  }
+
+  const inset = width * 0.12;
+  const glassSpan = width - inset * 2;
+  const gxStart = -width / 2 + inset;
+  const glassDepth = depth * 0.82;
+  const glassFront = glassDepth / 2;
+  const glassBack = -glassFront;
+  for (let step = 0; step < steps; step += 1) {
+    const v0 = step / steps;
+    const v1 = (step + 1) / steps;
+    const xa = gxStart + glassSpan * v0;
+    const xb = gxStart + glassSpan * v1;
+    const ya = metalY(xa) + AERIAL_GLASS_CLEARANCE + AERIAL_GLASS_EXTRA * Math.sin(Math.PI * v0);
+    const yb = metalY(xb) + AERIAL_GLASS_CLEARANCE + AERIAL_GLASS_EXTRA * Math.sin(Math.PI * v1);
+    pushQuad(glassPositions, glassIndices, [
+      xa, ya, glassFront,
+      xb, yb, glassFront,
+      xb, yb, glassBack,
+      xa, ya, glassBack,
+    ]);
+  }
+
+  return {
+    shells: meshFromQuads(`${id}-roof`, shellPositions, shellIndices, scene),
+    glass: meshFromQuads(`${id}-roof-glass`, glassPositions, glassIndices, scene),
+  };
+}
+
 function createMonoPitchRoof(
   id: string,
   width: number,
@@ -1044,19 +1349,28 @@ function meshFromQuads(name: string, positions: number[], indices: number[], sce
 }
 
 function createMaterial(name: string, color: string, specular: number, scene: Scene): StandardMaterial {
-  const material = new StandardMaterial(name, scene);
-  material.diffuseColor = Color3.FromHexString(color);
-  material.specularColor = new Color3(specular, specular, specular);
-  material.specularPower = specular > 0.2 ? 32 : 64;
-  material.backFaceCulling = false;
-  material.twoSidedLighting = true;
-  return material;
+  void specular;
+  return sharedMaterial(scene, color, materialHint(name));
 }
 
 function createWindowMaterial(name: string, color: string, scene: Scene): StandardMaterial {
-  const material = createMaterial(name, color, 0.2, scene);
-  material.emissiveColor = Color3.FromHexString(color).scale(0.45);
-  return material;
+  void name;
+  return sharedMaterial(scene, color, 'vitre');
+}
+
+function resolveBuildingKind(value: BuildingKind | undefined): BuildingKind {
+  const kind = value ?? 'batiment';
+  if (!BUILDING_KINDS.some((entry) => entry.id === kind)) {
+    throw new Error(`Unknown building kind "${kind}".`);
+  }
+  return kind;
+}
+
+function clampRange(value: number, min: number, max: number, fallback: number): number {
+  if (!Number.isFinite(value)) {
+    return fallback;
+  }
+  return Math.min(max, Math.max(min, value));
 }
 
 function resolveRoof(value: RoofKind | undefined): RoofKind {

@@ -26,7 +26,7 @@ export class SkyDome {
     this.material.backFaceCulling = false;
     this.mesh = MeshBuilder.CreateSphere('skydome', {
       diameter: 4000,
-      segments: 32,
+      segments: 4,
       sideOrientation: Mesh.BACKSIDE,
     }, scene);
     this.mesh.material = this.material;

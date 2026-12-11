@@ -7,6 +7,7 @@ import { Scene } from '@babylonjs/core/scene';
 import { EntityMetadataOptions, isHeldNode } from './abstract-entity';
 import { AnimationClip } from './animation-command';
 import { MovableEntity } from './movable-entity';
+import { materialHint, sharedMaterial } from './scene-palette';
 import { Vec3 } from './vec3';
 
 export const CARGO_KINDS = [
@@ -113,15 +114,13 @@ export class CargoEntity extends MovableEntity {
     if (!this.root) {
       return;
     }
+    this.forgetDetails();
     const scene = this.root.getScene();
     for (const child of [...this.root.getChildren()]) {
       if (isHeldNode(child, this.id)) {
         continue;
       }
       child.dispose(false, false);
-    }
-    for (const surface of this.surfaces) {
-      surface.dispose();
     }
     this.surfaces = [];
     this.build(scene);
@@ -134,13 +133,7 @@ export class CargoEntity extends MovableEntity {
     if (!this.root) {
       return;
     }
-    const paint = (suffix: string, color: string) => {
-      const surface = new StandardMaterial(`${this.id}-${suffix}`, scene);
-      surface.diffuseColor = Color3.FromHexString(color);
-      surface.specularColor = new Color3(0.08, 0.08, 0.08);
-      this.surfaces.push(surface);
-      return surface;
-    };
+    const paint = (suffix: string, color: string) => sharedMaterial(scene, color, materialHint(suffix));
     const box = (name: string, width: number, height: number, depth: number, x: number, y: number, z: number, color: string) => {
       const mesh = MeshBuilder.CreateBox(`${this.id}-${name}`, { width, height, depth }, scene);
       mesh.parent = this.root;
@@ -177,6 +170,7 @@ export class CargoEntity extends MovableEntity {
       drum.parent = this.root;
       drum.position.y = 0.45;
       drum.material = body;
+      drum.metadata = { pool: true };
       for (const y of [0.22, 0.7]) {
         const band = MeshBuilder.CreateCylinder(`${this.id}-cercle-${y}`, { diameter: 0.63, height: 0.05, tessellation: 24 }, scene);
         band.parent = this.root;

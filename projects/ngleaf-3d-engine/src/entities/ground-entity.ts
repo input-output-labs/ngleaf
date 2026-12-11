@@ -1,15 +1,12 @@
 import { Color3 } from '@babylonjs/core/Maths/math.color';
-import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
-import { DynamicTexture } from '@babylonjs/core/Materials/Textures/dynamicTexture';
-import { Texture } from '@babylonjs/core/Materials/Textures/texture';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import '@babylonjs/core/Rendering/outlineRenderer';
 import { Scene } from '@babylonjs/core/scene';
 import { AbstractEntity, EntityMetadataOptions, isHeldNode } from './abstract-entity';
-import { GroundMaterialId, groundMaterial } from './ground-material';
-import { groundTextureSize, paintGround } from './ground-texture';
+import { GROUND_MATERIALS, GroundMaterialId, groundMaterial } from './ground-material';
+import { bindGround } from './scene-palette';
 import { Vec3 } from './vec3';
 
 export interface GroundEntityOptions extends EntityMetadataOptions {
@@ -35,8 +32,6 @@ export class GroundEntity extends AbstractEntity {
   private zIndex: number;
   private root: TransformNode | null = null;
   private mesh: Mesh | null = null;
-  private surface: StandardMaterial | null = null;
-  private texture: DynamicTexture | null = null;
 
   constructor(options: GroundEntityOptions = {}) {
     super(options);
@@ -109,6 +104,7 @@ export class GroundEntity extends AbstractEntity {
     }
     this.zIndex = next;
     this.applyLayer();
+    this.paint();
     return this;
   }
 
@@ -129,21 +125,8 @@ export class GroundEntity extends AbstractEntity {
     mesh.position.y = -0.004;
     mesh.metadata = { map: true };
 
-    const texture = new DynamicTexture(`${this.id}-texture`, { width: groundTextureSize(), height: groundTextureSize() }, scene, false);
-    texture.wrapU = Texture.WRAP_ADDRESSMODE;
-    texture.wrapV = Texture.WRAP_ADDRESSMODE;
-    texture.anisotropicFilteringLevel = 8;
-
-    const surface = new StandardMaterial(`${this.id}-material`, scene);
-    surface.diffuseColor = Color3.White();
-    surface.specularPower = 32;
-    surface.diffuseTexture = texture;
-    mesh.material = surface;
-
     this.root = root;
     this.mesh = mesh;
-    this.surface = surface;
-    this.texture = texture;
     this.applySize();
     this.applyLayer();
     this.paint();
@@ -153,8 +136,6 @@ export class GroundEntity extends AbstractEntity {
   protected onDetached(): void {
     this.root = null;
     this.mesh = null;
-    this.surface = null;
-    this.texture = null;
   }
 
   protected applyHighlight(node: TransformNode, highlighted: boolean): void {
@@ -172,10 +153,6 @@ export class GroundEntity extends AbstractEntity {
     if (this.mesh) {
       this.mesh.position.y = -0.012 + this.zIndex * 0.008;
     }
-    if (this.surface) {
-      this.surface.zOffset = -this.zIndex;
-      this.surface.zOffsetUnits = -this.zIndex;
-    }
   }
 
   private applySize(): void {
@@ -188,23 +165,16 @@ export class GroundEntity extends AbstractEntity {
   }
 
   private applyRepeat(): void {
-    if (!this.texture) {
-      return;
-    }
-    const tile = groundMaterial(this.materialId).tileMeters;
-    this.texture.uScale = this.width / tile;
-    this.texture.vScale = this.depth / tile;
+    this.paint();
   }
 
   private paint(): void {
-    if (!this.texture || !this.surface) {
+    if (!this.mesh) {
       return;
     }
-    const material = groundMaterial(this.materialId);
-    paintGround(this.texture.getContext(), material);
-    this.texture.update();
-    this.surface.specularColor = new Color3(material.specular, material.specular, material.specular);
-    this.applyRepeat();
+    const tile = groundMaterial(this.materialId).tileMeters;
+    const index = GROUND_MATERIALS.findIndex((entry) => entry.id === this.materialId);
+    bindGround(this.mesh, Math.max(0, index), this.width / tile, this.depth / tile, this.zIndex);
   }
 }
 

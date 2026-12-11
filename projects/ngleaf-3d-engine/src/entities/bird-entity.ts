@@ -6,10 +6,12 @@ import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import '@babylonjs/core/Rendering/outlineRenderer';
 import { Scene } from '@babylonjs/core/scene';
 import { EntityMetadataOptions, isHeldNode, type AbstractEntity } from './abstract-entity';
+import { markDriven } from './batch-thin';
 import { AnimationClip } from './animation-command';
 import { BuildingEntity } from './building-entity';
 import { MovableEntity } from './movable-entity';
 import { isTree, VegetationEntity } from './vegetation-entity';
+import { materialHint, sharedMaterial } from './scene-palette';
 import { Vec3 } from './vec3';
 
 interface Silhouette {
@@ -195,15 +197,13 @@ export class BirdEntity extends MovableEntity {
     if (!this.root) {
       return;
     }
+    this.forgetDetails();
     const scene = this.root.getScene();
     for (const child of [...this.root.getChildren()]) {
       if (isHeldNode(child, this.id)) {
         continue;
       }
       child.dispose(false, false);
-    }
-    for (const surface of this.surfaces) {
-      surface.dispose();
     }
     this.surfaces = [];
     this.leftWing = null;
@@ -235,6 +235,8 @@ export class BirdEntity extends MovableEntity {
     kit.box('aile-g', 0.28 * scale, 0.04 * scale, look.ailes * scale, 0.02 * scale, 0, look.ailes * scale * 0.45, wing, left);
     const right = kit.pivot('aile-d', 0, 0.04 * scale, -0.1 * scale);
     kit.box('aile-d', 0.28 * scale, 0.04 * scale, look.ailes * scale, 0.02 * scale, 0, -look.ailes * scale * 0.45, wing, right);
+    markDriven(left);
+    markDriven(right);
     left.rotation.x = -0.3;
     right.rotation.x = 0.3;
     this.leftWing = left;
@@ -251,11 +253,8 @@ class Plumage {
   ) {}
 
   paint(suffix: string, color: string, specular: number): StandardMaterial {
-    const surface = new StandardMaterial(`${this.id}-${suffix}`, this.scene);
-    surface.diffuseColor = Color3.FromHexString(color);
-    surface.specularColor = new Color3(specular, specular, specular);
-    this.surfaces.push(surface);
-    return surface;
+    void specular;
+    return sharedMaterial(this.scene, color, materialHint(suffix));
   }
 
   pivot(name: string, x: number, y: number, z: number): TransformNode {
@@ -284,7 +283,7 @@ class Plumage {
   }
 
   sphere(name: string, diameter: number, x: number, y: number, z: number, surface: StandardMaterial): Mesh {
-    const mesh = MeshBuilder.CreateSphere(`${this.id}-${name}`, { diameter, segments: 8 }, this.scene);
+    const mesh = MeshBuilder.CreateSphere(`${this.id}-${name}`, { diameter, segments: 4 }, this.scene);
     mesh.parent = this.parent;
     mesh.position.set(x, y, z);
     mesh.material = surface;

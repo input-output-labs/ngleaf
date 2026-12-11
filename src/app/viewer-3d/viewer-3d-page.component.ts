@@ -16,6 +16,7 @@ import {
   EQUIPMENT_KINDS,
   EquipmentEntity,
   BIOMES,
+  BUILDING_KINDS,
   BUILDING_MATERIALS,
   BUILDING_OPENING_KINDS,
   BUILDING_WALLS,
@@ -106,6 +107,7 @@ export class Viewer3dPageComponent implements AfterViewInit {
   readonly agentHairs = AGENT_HAIRS;
   readonly agentHairColors = AGENT_HAIR_COLORS;
   readonly agentCorpulences = AGENT_CORPULENCES;
+  readonly buildingKinds = BUILDING_KINDS;
   readonly equipmentKinds = EQUIPMENT_KINDS;
   readonly chairLooks = CHAIR_LOOKS;
   readonly cargoKinds = CARGO_KINDS;
@@ -122,7 +124,7 @@ export class Viewer3dPageComponent implements AfterViewInit {
   dropping = false;
   readonly catalog: { id: string; label: string; icon: string; items: CatalogLeaf[] }[] = [
     { id: 'cube', label: 'Cubes', icon: 'crop_square', items: [{ label: 'Cube', icon: 'crop_square', type: 'cube' }] },
-    { id: 'building', label: 'Buildings', icon: 'domain', items: [{ label: 'Building', icon: 'domain', type: 'building' }] },
+    { id: 'building', label: 'Buildings', icon: 'domain', items: BUILDING_KINDS.map((kind) => ({ label: kind.label, icon: kind.id === 'salle' ? 'meeting_room' : 'domain', type: 'building' as const, kind: kind.id })) },
     { id: 'ground', label: 'Grounds', icon: 'grid_on', items: [{ label: 'Ground', icon: 'grid_on', type: 'ground' }] },
     { id: 'vehicle', label: 'Vehicles', icon: 'directions_car', items: VEHICLE_KINDS.map((kind) => ({ label: kind.label, icon: vehicleIcon(kind.id), type: 'vehicle' as const, kind: kind.id })) },
     { id: 'agent', label: 'Agents', icon: 'person', items: [{ label: 'Agent', icon: 'person', type: 'agent' }] },
@@ -897,6 +899,25 @@ export class Viewer3dPageComponent implements AfterViewInit {
     this.updateOption(event, this.roofKinds, building.getRoof(), (value) => building.setRoof(value));
   }
 
+  setBuildingKind(building: BuildingEntity, event: Event): void {
+    this.updateOption(event, this.buildingKinds, building.getKind(), (value) => building.setKind(value));
+  }
+
+  setBuildingWidth(building: BuildingEntity, event: Event): void {
+    this.updatePositive(event, building.getWidth(), (value) => building.setWidth(value));
+    (event.target as HTMLInputElement).value = String(building.getWidth());
+  }
+
+  setBuildingDepth(building: BuildingEntity, event: Event): void {
+    this.updatePositive(event, building.getDepth(), (value) => building.setDepth(value));
+    (event.target as HTMLInputElement).value = String(building.getDepth());
+  }
+
+  setBuildingHeight(building: BuildingEntity, event: Event): void {
+    this.updatePositive(event, building.getHeight(), (value) => building.setHeight(value));
+    (event.target as HTMLInputElement).value = String(building.getHeight());
+  }
+
   setGroundWidth(ground: GroundEntity, event: Event): void {
     this.updatePositive(event, ground.getWidth(), (value) => ground.setWidth(value));
   }
@@ -1508,7 +1529,7 @@ export class Viewer3dPageComponent implements AfterViewInit {
     }
     switch (this.sceneFolder(entity)) {
       case 'building':
-        return 'domain';
+        return entity instanceof BuildingEntity && entity.getKind() === 'salle' ? 'meeting_room' : 'domain';
       case 'ground':
         return 'grid_on';
       case 'agent':
@@ -1562,8 +1583,16 @@ export class Viewer3dPageComponent implements AfterViewInit {
     switch (type) {
       case 'cube':
         return new CubeEntity({ position: { ...position, y: 0.5 }, color: COLORS[this.entities.length % COLORS.length] });
-      case 'building':
-        return new BuildingEntity({ name: 'Building', width: 10, depth: 8, height: 4, roof: 'plat', position });
+      case 'building': {
+        const found = BUILDING_KINDS.find((entry) => entry.id === kind);
+        if (!found) {
+          return null;
+        }
+        if (found.id === 'salle') {
+          return new BuildingEntity({ kind: 'salle', name: 'Room', width: 6, depth: 5, height: 2.6, position });
+        }
+        return new BuildingEntity({ kind: 'batiment', name: 'Building', width: 10, depth: 8, height: 4, roof: 'plat', position });
+      }
       case 'ground':
         return new GroundEntity({ name: 'Sol', width: 16, depth: 12, position });
       case 'vehicle': {

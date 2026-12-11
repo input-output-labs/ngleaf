@@ -271,12 +271,28 @@
       <dl>
         <dt>Name</dt>
         <dd>{{ building.getName() }}</dd>
+        <dt>Type</dt>
+        <dd>
+          <select [value]="building.getKind()" (change)="setBuildingKind(building, $event)" aria-label="Building type">
+            <option *ngFor="let kind of buildingKinds" [value]="kind.id" [selected]="kind.id === building.getKind()">{{ kind.label }}</option>
+          </select>
+        </dd>
         <dt>Width</dt>
-        <dd>{{ building.getWidth() }}</dd>
+        <dd *ngIf="building.getKind() !== 'salle'">{{ building.getWidth() }}</dd>
+        <dd *ngIf="building.getKind() === 'salle'">
+          <input type="number" min="2" max="24" step="0.1" [value]="building.getWidth()" (change)="setBuildingWidth(building, $event)" aria-label="Width">
+        </dd>
         <dt>Depth</dt>
-        <dd>{{ building.getDepth() }}</dd>
+        <dd *ngIf="building.getKind() !== 'salle'">{{ building.getDepth() }}</dd>
+        <dd *ngIf="building.getKind() === 'salle'">
+          <input type="number" min="2" max="24" step="0.1" [value]="building.getDepth()" (change)="setBuildingDepth(building, $event)" aria-label="Depth">
+        </dd>
         <dt>Height</dt>
-        <dd>{{ building.getHeight() }}</dd>
+        <dd *ngIf="building.getKind() !== 'salle'">{{ building.getHeight() }}</dd>
+        <dd *ngIf="building.getKind() === 'salle'">
+          <input type="number" min="2.2" max="4.5" step="0.1" [value]="building.getHeight()" (change)="setBuildingHeight(building, $event)" aria-label="Height">
+        </dd>
+        <ng-container *ngIf="building.getKind() !== 'salle'">
         <dt>Roof</dt>
         <dd>
           <select [value]="building.getRoof()" (change)="setRoof(building, $event)" aria-label="Roof finish">
@@ -315,19 +331,22 @@
         <dd>
           <input type="checkbox" [ngModel]="building.hasChimney()" (ngModelChange)="building.setChimney($event)" aria-label="Chimney">
         </dd>
+        </ng-container>
       </dl>
       <section class="openings">
         <div class="opening-actions">
           <h3>Openings</h3>
           <button mat-stroked-button type="button" (click)="addOpening(building, 'door')">Door</button>
-          <button mat-stroked-button type="button" (click)="addOpening(building, 'window')">Window</button>
+          <button mat-stroked-button type="button" *ngIf="building.getKind() !== 'salle'" (click)="addOpening(building, 'window')">Window</button>
         </div>
-        <p class="hint" *ngIf="building.getOpenings().length === 0">No opening. Add a door or a window.</p>
+        <p class="hint" *ngIf="building.getOpenings().length === 0">{{ building.getKind() === 'salle' ? 'No opening. Add a door.' : 'No opening. Add a door or a window.' }}</p>
         <p class="hint" *ngIf="building.getOpenings().length > 0">Position is in metres from the middle of the wall.</p>
         <article class="opening" *ngFor="let opening of building.getOpenings(); let index = index">
           <div class="opening-head">
             <select [value]="opening.type" (change)="setOpeningKind(building, index, $event)" [attr.aria-label]="'Type ' + (index + 1)">
-              <option *ngFor="let kind of openingKinds" [value]="kind.id" [selected]="kind.id === opening.type">{{ kind.label }}</option>
+              <ng-container *ngFor="let kind of openingKinds">
+                <option *ngIf="building.getKind() !== 'salle' || kind.id === 'door'" [value]="kind.id" [selected]="kind.id === opening.type">{{ kind.label }}</option>
+              </ng-container>
             </select>
             <select [value]="opening.wall" (change)="setOpeningWall(building, index, $event)" [attr.aria-label]="'Wall ' + (index + 1)">
               <option *ngFor="let wall of walls" [value]="wall.id" [selected]="wall.id === opening.wall">{{ wall.label }}</option>
@@ -434,19 +453,19 @@
             </select>
           </dd>
         </ng-container>
-        <ng-container *ngIf="equipment.getKind() === 'vitre' || equipment.getKind() === 'salle' || equipment.getKind() === 'porte' || equipment.getKind() === 'passage' || equipment.getKind() === 'rack'">
+        <ng-container *ngIf="equipment.getKind() === 'vitre' || equipment.getKind() === 'porte' || equipment.getKind() === 'passage' || equipment.getKind() === 'rack' || equipment.getKind() === 'table' || equipment.getKind() === 'classeur'">
           <dt>Width</dt>
           <dd>
             <input type="number" min="0.2" step="0.1" [value]="equipment.getWidth()" (change)="setEquipmentWidth(equipment, $event)" aria-label="Width">
           </dd>
         </ng-container>
-        <ng-container *ngIf="equipment.getKind() === 'salle' || equipment.getKind() === 'passage'">
+        <ng-container *ngIf="equipment.getKind() === 'passage' || equipment.getKind() === 'table' || equipment.getKind() === 'classeur'">
           <dt>Depth</dt>
           <dd>
             <input type="number" min="0.2" step="0.1" [value]="equipment.getDepth()" (change)="setEquipmentDepth(equipment, $event)" aria-label="Depth">
           </dd>
         </ng-container>
-        <ng-container *ngIf="equipment.getKind() === 'vitre' || equipment.getKind() === 'salle' || equipment.getKind() === 'porte'">
+        <ng-container *ngIf="equipment.getKind() === 'vitre' || equipment.getKind() === 'porte'">
           <dt>Height</dt>
           <dd>
             <input type="number" min="0.2" step="0.1" [value]="equipment.getHeight()" (change)="setEquipmentHeight(equipment, $event)" aria-label="Height">

@@ -1,15 +1,20 @@
+import { PointLight } from '@babylonjs/core/Lights/pointLight';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
-import { Material } from '@babylonjs/core/Materials/material';
+import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { Axis, Space } from '@babylonjs/core/Maths/math.axis';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
 import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
+import { Node } from '@babylonjs/core/node';
 import '@babylonjs/core/Rendering/outlineRenderer';
 import { Scene } from '@babylonjs/core/scene';
 import { AbstractEntity, EntityMetadataOptions, isHeldNode } from './abstract-entity';
+import { markDriven } from './batch-thin';
+import { OFFICE_EQUIPMENT } from './shared-thin';
 import { AnimationClip } from './animation-command';
+import { materialHint, sharedMaterial } from './scene-palette';
 import { Vec3 } from './vec3';
 
 export const EQUIPMENT_KINDS = [
@@ -36,14 +41,16 @@ export const EQUIPMENT_KINDS = [
   { id: 'ecran', label: 'Screen' },
   { id: 'imprimante', label: 'Printer' },
   { id: 'dossiers', label: 'Filing cabinet' },
+  { id: 'classeur', label: 'Binders' },
   { id: 'tableau', label: 'Whiteboard' },
   { id: 'plante', label: 'Plant' },
   { id: 'table', label: 'Meeting table' },
   { id: 'cloison', label: 'Partition' },
   { id: 'cafe', label: 'Coffee machine' },
+  { id: 'fontaine', label: 'Water cooler' },
+  { id: 'chargeur', label: 'Charger' },
   { id: 'casiers', label: 'Lockers' },
   { id: 'vitre', label: 'Glass wall' },
-  { id: 'salle', label: 'Room' },
   { id: 'porte', label: 'Door' },
   { id: 'comptoir', label: 'Reception counter' },
   { id: 'gradins', label: 'Bleachers' },
@@ -51,6 +58,7 @@ export const EQUIPMENT_KINDS = [
   { id: 'archives', label: 'Archive shelf' },
   { id: 'passage', label: 'Pedestrian crossing' },
   { id: 'lampadaire', label: 'Street light' },
+  { id: 'plafonnier', label: 'Ceiling light' },
 ] as const;
 
 export type EquipmentKind = (typeof EQUIPMENT_KINDS)[number]['id'];
@@ -84,13 +92,15 @@ export interface EquipmentEntityOptions extends EntityMetadataOptions {
   kind?: EquipmentKind;
   /** Apparence when le type est `chaise`. */
   chairLook?: ChairLook;
-  /** Largeur en mètres. Sert au mur vitré, à la salle, à la porte, au passage piéton et au rack. */
+  /** `chargeur` seulement. `false` pose le boîtier au sol, sans colonne. Sinon la borne est sur pied. */
+  pied?: boolean;
+  /** Largeur en mètres, sur l'axe X. Sert au mur vitré, à la porte, au passage, au rack, à la table et aux classeurs. */
   width?: number;
   /** Nombre d'étages du rack. Ignoré pour les autres équipements. */
   floors?: number;
-  /** Profondeur en mètres. Sert à la salle et au passage piéton. */
+  /** Profondeur en mètres, sur l'axe Z. Sert au passage, à la table et aux classeurs. */
   depth?: number;
-  /** Hauteur en mètres. Sert au mur vitré, à la salle et à la porte. */
+  /** Hauteur en mètres. Sert au mur vitré et à la porte. */
   height?: number;
   position?: Vec3;
   rotation?: Vec3;
@@ -108,6 +118,7 @@ export class EquipmentEntity extends AbstractEntity {
   private name: string;
   private kind: EquipmentKind;
   private chairLook: ChairLook;
+  private pied: boolean;
   private width: number | undefined;
   private depth: number | undefined;
   private height: number | undefined;
@@ -127,11 +138,17 @@ export class EquipmentEntity extends AbstractEntity {
   private beltDrops = 0;
   /** Récepteur optionnel d'un objet qui arrive au bout du tapis. */
   private autoTransfer: AbstractEntity | null = null;
+  /** Battant de la porte, articulé sur le montant gauche. */
+  private battant: TransformNode | null = null;
+  private angleBattant = 0;
+  private dureeBattant = 0.8;
+  private retenirBattant = false;
 
   constructor(options: EquipmentEntityOptions = {}) {
     super(options);
     this.kind = resolveKind(options.kind);
     this.chairLook = resolveAssise(options.chairLook);
+    this.pied = options.pied !== false;
     this.width = options.width;
     this.depth = options.depth;
     this.height = options.height;
@@ -146,6 +163,9 @@ export class EquipmentEntity extends AbstractEntity {
     if (options.rotation) {
       this.setRotation(options.rotation.x, options.rotation.y, options.rotation.z);
     }
+    if (this.kind === 'porte') {
+      this.adopt({ type: 'porte', name: 'passage' });
+    }
   }
 
   isPortable(): boolean {
@@ -153,6 +173,9 @@ export class EquipmentEntity extends AbstractEntity {
   }
 
   override isSolid(): boolean {
+    if (this.kind === 'chargeur') {
+      return this.pied;
+    }
     return obstacleDe(this.kind);
   }
 
@@ -162,7 +185,6 @@ export class EquipmentEntity extends AbstractEntity {
         return 0.37;
       case 'vitre':
       case 'porte':
-      case 'salle':
         return this.mesure('height');
       case 'comptoir':
         return 1.12;
@@ -174,6 +196,10 @@ export class EquipmentEntity extends AbstractEntity {
         return 3.6;
       case 'quai':
         return 1.05;
+      case 'fontaine':
+        return 1.45;
+      case 'chargeur':
+        return 1.4;
       default:
         return 0;
     }
@@ -186,8 +212,6 @@ export class EquipmentEntity extends AbstractEntity {
       case 'vitre':
       case 'porte':
         return { halfX: this.mesure('width') / 2, halfZ: 0.06 };
-      case 'salle':
-        return { halfX: this.mesure('width') / 2, halfZ: this.mesure('depth') / 2 };
       case 'comptoir':
         return { halfX: 1.3, halfZ: 0.43 };
       case 'gradins':
@@ -198,16 +222,13 @@ export class EquipmentEntity extends AbstractEntity {
         return { halfX: 0.45, halfZ: 0.2 };
       case 'quai':
         return { halfX: 3, halfZ: 1.6 };
+      case 'fontaine':
+        return { halfX: 0.28, halfZ: 0.22 };
+      case 'chargeur':
+        return { halfX: 0.2, halfZ: 0.16 };
       default:
         return null;
     }
-  }
-
-  override solidParts(): { localX: number; localZ: number; halfX: number; halfZ: number }[] {
-    if (this.kind === 'salle') {
-      return mursDeSalle(this.mesure('width'), this.mesure('depth'));
-    }
-    return super.solidParts();
   }
 
   getName(): string {
@@ -216,6 +237,38 @@ export class EquipmentEntity extends AbstractEntity {
 
   getKind(): EquipmentKind {
     return this.kind;
+  }
+
+  /** Le battant est construit et peut s'animer. */
+  portePrete(): boolean {
+    return this.kind === 'porte' && this.battant !== null;
+  }
+
+  /** Rayon de la zone d'ouverture, en mètres. */
+  zonePorte(): number {
+    return Math.max(1.6, this.mesure('width') / 2 + 1.4);
+  }
+
+  anglePorte(): number {
+    return this.angleBattant;
+  }
+
+  /** Angle d'ouverture, vers le +Z local. */
+  angleOuvert(): number {
+    return -Math.PI / 2;
+  }
+
+  preparerPorte(duree: number): void {
+    if (Number.isFinite(duree) && duree > 0) {
+      this.dureeBattant = Math.min(4, Math.max(0.2, duree));
+    }
+  }
+
+  /** Garde l'angle actuel si une autre animation coupe celle en cours. */
+  retenirPorte(): void {
+    if (this.isAnimationPlaying()) {
+      this.retenirBattant = true;
+    }
   }
 
   /** Apparence de la chaise. Les autres équipements la conservent sans l'afficher. */
@@ -540,6 +593,9 @@ export class EquipmentEntity extends AbstractEntity {
   }
 
   protected clips(): AnimationClip[] {
+    if (this.kind === 'porte') {
+      return this.clipsPorte();
+    }
     if (SANS_VIBRATION.has(this.kind)) {
       return [];
     }
@@ -722,9 +778,6 @@ export class EquipmentEntity extends AbstractEntity {
         }
         child.dispose(false, false);
       }
-      for (const surface of this.surfaces) {
-        surface.dispose();
-      }
       this.surfaces = [];
       this.build(scene);
       if (this.root && this.isHighlighted) {
@@ -744,11 +797,77 @@ export class EquipmentEntity extends AbstractEntity {
       depth: this.mesure('depth'),
       height: this.mesure('height'),
       floors: this.floorCount(),
+      pied: this.pied,
     });
     this.robotRig = kit.robot;
     this.ram = kit.ram;
     this.chuck = kit.chuck;
     this.rollers = kit.rollers;
+    this.battant = kit.battant;
+    if (this.battant) {
+      markDriven(this.battant);
+      this.battant.rotation.y = this.angleBattant;
+    }
+    if (OFFICE_EQUIPMENT.has(this.kind)) {
+      this.markOfficeMeshes(this.root);
+    }
+  }
+
+  private markOfficeMeshes(root: TransformNode): void {
+    const visit = (node: Node): void => {
+      for (const child of node.getChildren()) {
+        if (isHeldNode(child, this.id)) {
+          continue;
+        }
+        if (child instanceof Mesh) {
+          const metadata = child.metadata && typeof child.metadata === 'object' ? child.metadata : {};
+          child.metadata = { ...metadata, pool: true };
+        }
+        visit(child);
+      }
+    };
+    visit(root);
+  }
+
+  private poserBattant(angle: number): void {
+    this.angleBattant = angle;
+    if (this.battant) {
+      this.battant.rotation.y = angle;
+    }
+  }
+
+  private clipsPorte(): AnimationClip[] {
+    if (!this.battant) {
+      return [];
+    }
+    const duree = this.dureeBattant;
+    const vers = (id: string, name: string, but: number): AnimationClip => {
+      let depart = this.angleBattant;
+      return {
+        id,
+        name,
+        duration: duree,
+        apply: (temps: number) => {
+          if (temps <= 0) {
+            depart = this.angleBattant;
+          }
+          const p = duree <= 0 ? 1 : Math.min(1, temps / duree);
+          const eased = p * p * (3 - 2 * p);
+          this.poserBattant(depart + (but - depart) * eased);
+        },
+        release: () => {
+          if (this.retenirBattant) {
+            this.retenirBattant = false;
+            return;
+          }
+          this.poserBattant(but);
+        },
+      };
+    };
+    return [
+      vers('ouverture', 'Ouverture', this.angleOuvert()),
+      vers('fermeture', 'Fermeture', 0),
+    ];
   }
 
   private mesure(axe: AxeMesure): number {
@@ -801,6 +920,7 @@ interface Gabarit {
   depth: number;
   height: number;
   floors: number;
+  pied: boolean;
 }
 
 function buildEquipment(kit: Kit, kind: EquipmentKind, path: PathPoint[], gabarit: Gabarit): void {
@@ -874,6 +994,9 @@ function buildEquipment(kit: Kit, kind: EquipmentKind, path: PathPoint[], gabari
     case 'dossiers':
       buildFiles(kit);
       break;
+    case 'classeur':
+      buildBinders(kit, gabarit.width, gabarit.depth);
+      break;
     case 'tableau':
       buildBoard(kit);
       break;
@@ -881,7 +1004,7 @@ function buildEquipment(kit: Kit, kind: EquipmentKind, path: PathPoint[], gabari
       buildPlant(kit);
       break;
     case 'table':
-      buildDesk(kit, 2.4, 1.2, '#8D6A43');
+      buildDesk(kit, gabarit.width, gabarit.depth, '#8D6A43');
       break;
     case 'cloison':
       buildPartition(kit);
@@ -889,14 +1012,17 @@ function buildEquipment(kit: Kit, kind: EquipmentKind, path: PathPoint[], gabari
     case 'cafe':
       buildCoffee(kit);
       break;
+    case 'fontaine':
+      buildFontaine(kit);
+      break;
+    case 'chargeur':
+      buildCharger(kit, gabarit.pied);
+      break;
     case 'casiers':
       buildLockers(kit);
       break;
     case 'vitre':
       buildGlassWall(kit, gabarit.width, gabarit.height);
-      break;
-    case 'salle':
-      buildRoom(kit, gabarit.width, gabarit.depth, gabarit.height);
       break;
     case 'porte':
       buildDoor(kit, gabarit.width, gabarit.height);
@@ -918,6 +1044,9 @@ function buildEquipment(kit: Kit, kind: EquipmentKind, path: PathPoint[], gabari
       break;
     case 'lampadaire':
       buildStreetLight(kit);
+      break;
+    case 'plafonnier':
+      buildPlafonnier(kit);
       break;
   }
 }
@@ -1066,7 +1195,11 @@ function buildConveyor(kit: Kit, path: PathPoint[]): void {
     const rolls = Math.max(2, Math.round(length / 0.85));
     for (let roll = 0; roll < rolls; roll += 1) {
       const along = -length / 2 + (roll + 0.5) * (length / rolls);
-      kit.rollers.push(kit.cyl(`roll-${index}-${roll}`, 0.1, 0.58, along, -0.09, 0, dark, 'z', pivot));
+      const spin = kit.pivot(`roll-${index}-${roll}`, along, -0.09, 0, pivot);
+      spin.rotation.x = Math.PI / 2;
+      markDriven(spin);
+      kit.cyl(`roll-${index}-${roll}`, 0.1, 0.58, 0, 0, 0, dark, 'y', spin);
+      kit.rollers.push(spin);
     }
   }
 }
@@ -1441,12 +1574,28 @@ function buildDesk(kit: Kit, width: number, depth: number, color: string): void 
   const top = kit.paint('top', color, 0.1);
   const leg = kit.paint('leg', '#3A4148', 0.12);
   kit.box('top', width, 0.05, depth, 0, 0.74, 0, top);
-  const x = width / 2 - 0.08;
-  const z = depth / 2 - 0.08;
-  kit.box('leg-a', 0.06, 0.72, 0.06, -x, 0.36, z, leg);
-  kit.box('leg-b', 0.06, 0.72, 0.06, x, 0.36, z, leg);
-  kit.box('leg-c', 0.06, 0.72, 0.06, -x, 0.36, -z, leg);
-  kit.box('leg-d', 0.06, 0.72, 0.06, x, 0.36, -z, leg);
+  const xs = supports(width, 2.5);
+  const zs = supports(depth, 1.8);
+  let index = 0;
+  for (const x of xs) {
+    for (const z of zs) {
+      kit.box(`leg-${index}`, 0.06, 0.72, 0.06, x, 0.36, z, leg);
+      index += 1;
+    }
+  }
+}
+
+function supports(span: number, maxGap: number): number[] {
+  const inset = Math.min(0.08, Math.max(0.03, span * 0.12));
+  const start = -span / 2 + inset;
+  const end = span / 2 - inset;
+  const gaps = Math.max(1, Math.ceil((end - start) / maxGap));
+  const step = (end - start) / gaps;
+  const positions: number[] = [];
+  for (let index = 0; index <= gaps; index += 1) {
+    positions.push(start + step * index);
+  }
+  return positions;
 }
 
 function buildChair(kit: Kit, look: ChairLook): void {
@@ -1508,36 +1657,21 @@ function buildGlassWall(kit: Kit, width: number, height: number): void {
   kit.box('rail-bottom', width, 0.08, thickness, 0, 0.04, 0, frame);
 }
 
-function buildRoom(kit: Kit, width: number, depth: number, height: number): void {
-  const wall = kit.paint('wall', '#E7E2D8', 0.05);
-  const floor = kit.paint('floor', '#D9C7A6', 0.08);
-  const trim = kit.paint('trim', '#C5B8A4', 0.06);
-  const thickness = 0.12;
-  const doorWidth = Math.min(1.15, Math.max(0.8, width - 0.8));
-  const doorHeight = Math.min(2.15, height - 0.3);
-  const side = (width - doorWidth) / 2;
-  kit.box('floor', width, 0.06, depth, 0, 0.03, 0, floor);
-  kit.box('back', width, height, thickness, 0, height / 2, -depth / 2 + thickness / 2, wall);
-  kit.box('left', thickness, height, depth, -width / 2 + thickness / 2, height / 2, 0, wall);
-  kit.box('right', thickness, height, depth, width / 2 - thickness / 2, height / 2, 0, wall);
-  const frontZ = depth / 2 - thickness / 2;
-  kit.box('front-left', side, height, thickness, -(doorWidth + side) / 2, height / 2, frontZ, wall);
-  kit.box('front-right', side, height, thickness, (doorWidth + side) / 2, height / 2, frontZ, wall);
-  kit.box('lintel', doorWidth, height - doorHeight, thickness, 0, doorHeight + (height - doorHeight) / 2, frontZ, trim);
-}
-
 function buildDoor(kit: Kit, width: number, height: number): void {
   const frame = kit.paint('frame', '#E7E2D8', 0.08);
   const leaf = kit.paint('leaf', '#F4F1EA', 0.1);
   const handle = kit.paint('handle', '#8E969E', 0.4);
   const glass = kit.verre('glass', '#C5D8E6', 0.45);
   const thickness = 0.08;
+  const hinge = -width / 2 + 0.09;
   kit.box('jamb-left', 0.08, height, thickness, -width / 2 + 0.04, height / 2, 0, frame);
   kit.box('jamb-right', 0.08, height, thickness, width / 2 - 0.04, height / 2, 0, frame);
   kit.box('head', width, 0.08, thickness, 0, height - 0.04, 0, frame);
-  kit.box('leaf', width - 0.18, height - 0.14, 0.04, 0, (height - 0.14) / 2 + 0.02, 0, leaf);
-  kit.box('window', width * 0.42, height * 0.28, 0.02, 0, height * 0.68, -0.025, glass);
-  kit.box('handle', 0.04, 0.12, 0.08, width * 0.28, height * 0.48, -0.06, handle);
+  const battant = kit.pivot('battant', hinge, 0, 0);
+  kit.battant = battant;
+  kit.box('leaf', width - 0.18, height - 0.14, 0.04, (width - 0.18) / 2, (height - 0.14) / 2 + 0.02, 0, leaf, battant);
+  kit.box('window', width * 0.42, height * 0.28, 0.02, -hinge, height * 0.68, -0.025, glass, battant);
+  kit.box('handle', 0.04, 0.12, 0.08, width * 0.28 - hinge, height * 0.48, -0.06, handle, battant);
 }
 
 function buildCounter(kit: Kit): void {
@@ -1616,6 +1750,18 @@ function buildStreetLight(kit: Kit): void {
   kit.box('head', 0.42, 0.1, 0.22, 0.62, 3.46, 0, lamp);
 }
 
+/** Grand plafonnier jaune. La dalle éclaire la pièce en dessous. */
+function buildPlafonnier(kit: Kit): void {
+  const cord = kit.paint('cord', '#E7D7A8', 0.2);
+  const shade = kit.eclat('shade', '#FFC107');
+  const halo = kit.eclat('halo', '#FFE08A');
+  kit.cyl('cord', 0.05, 0.55, 0, 3.95, 0, cord, 'y');
+  kit.box('canopy', 0.36, 0.05, 0.36, 0, 4.2, 0, cord);
+  kit.box('shade', 3.1, 0.16, 1.7, 0, 3.58, 0, shade);
+  kit.box('halo', 3.4, 0.05, 2, 0, 3.46, 0, halo);
+  kit.warmth('glow', 3.35, '#FFC107', 6, 7);
+}
+
 function buildScreen(kit: Kit): void {
   const bezel = kit.paint('bezel', '#1A1D21', 0.2);
   const glass = kit.paint('glass', '#7EB6D9', 0.4);
@@ -1632,6 +1778,28 @@ function buildPrinter(kit: Kit): void {
   kit.box('body', 0.55, 0.32, 0.42, 0, 0.28, 0, body);
   kit.box('tray', 0.4, 0.04, 0.28, -0.2, 0.1, 0, dark);
   kit.box('slot', 0.02, 0.06, 0.28, -0.27, 0.32, 0, dark);
+}
+
+const BINDER_COLORS = ['#1F4E79', '#8C2F2F', '#2F6B4F', '#1A1D21', '#B8860B', '#3D5A80'];
+const BINDER_PITCH = 0.055;
+const BINDER_HEIGHT = 0.32;
+
+function buildBinders(kit: Kit, width: number, depth: number): void {
+  const count = Math.max(1, Math.round(width / BINDER_PITCH));
+  const each = width / count;
+  const boards = BINDER_COLORS.map((color, index) => kit.paint(`board-${index}`, color, 0.08));
+  const paper = kit.paint('paper', '#F7F4EE', 0.05);
+  const label = kit.paint('label', '#F4E7C5', 0.06);
+  const ring = kit.paint('ring', '#C5C8CC', 0.35);
+  for (let index = 0; index < count; index += 1) {
+    const x = -width / 2 + each * (index + 0.5);
+    const board = boards[index % boards.length];
+    const body = Math.max(0.02, each - Math.min(0.008, each * 0.08));
+    kit.box(`cover-${index}`, body, BINDER_HEIGHT, depth, x, BINDER_HEIGHT / 2, 0, board);
+    kit.box(`pages-${index}`, body * 0.62, BINDER_HEIGHT * 0.88, 0.01, x + body * 0.1, BINDER_HEIGHT / 2, -depth / 2, paper);
+    kit.box(`label-${index}`, body * 0.55, 0.04, 0.008, x, BINDER_HEIGHT * 0.7, -depth / 2 - 0.004, label);
+    kit.box(`ring-${index}`, 0.012, BINDER_HEIGHT * 0.42, 0.016, x - body * 0.28, BINDER_HEIGHT * 0.55, -depth / 2 - 0.006, ring);
+  }
 }
 
 function buildFiles(kit: Kit): void {
@@ -1679,6 +1847,46 @@ function buildCoffee(kit: Kit): void {
   kit.cyl('cup', 0.08, 0.08, -0.22, 0.98, 0, cup, 'y');
 }
 
+/** Fontaine à eau : bonbonne, robinet et gobelet. Le côté service est le −X local. */
+function buildFontaine(kit: Kit): void {
+  const body = kit.paint('body', '#F7F8F6', 0.12);
+  const blue = kit.paint('blue', '#2E7BD6', 0.2);
+  const water = kit.paint('water', '#1F7FDB', 0.25);
+  const steel = kit.paint('steel', '#8E969E', 0.35);
+  const cup = kit.paint('cup', '#F4F1EA', 0.15);
+  kit.box('body', 0.42, 1.05, 0.4, 0, 0.58, 0, body);
+  kit.box('panel', 0.02, 0.42, 0.28, -0.21, 0.78, 0, blue);
+  kit.cyl('bottle', 0.26, 0.34, 0, 1.28, 0, water, 'y');
+  kit.cyl('cap', 0.12, 0.05, 0, 1.47, 0, body, 'y');
+  kit.box('neck', 0.1, 0.08, 0.1, 0, 1.08, 0, steel);
+  kit.box('tap', 0.12, 0.04, 0.04, -0.27, 0.48, 0, steel);
+  kit.cyl('cup', 0.07, 0.08, -0.34, 0.4, 0, cup, 'y');
+}
+
+/** Borne de recharge. Le côté service est le −X local. Sans pied, le boîtier pose son dessous à y = 0. */
+function buildCharger(kit: Kit, pied: boolean): void {
+  const body = kit.paint('body', '#F4F6F8', 0.16);
+  const blue = kit.paint('blue', '#1F6FD6', 0.22);
+  const dark = kit.paint('dark', '#1A1D21', 0.2);
+  const cable = kit.paint('cable', '#2A3036', 0.08);
+  const steel = kit.paint('steel', '#8E969E', 0.35);
+  const glow = kit.eclat('glow', '#3DDC97');
+  const lift = pied ? 0.92 : 0;
+  if (pied) {
+    kit.box('base', 0.38, 0.06, 0.3, 0, 0.03, 0, steel);
+    kit.box('pole', 0.1, 0.86, 0.1, 0, 0.46, 0, body);
+  }
+  const y = 0.2 + lift;
+  kit.box('head', 0.28, 0.4, 0.16, 0, y, 0, body);
+  kit.box('band', 0.02, 0.4, 0.16, -0.15, y, 0, blue);
+  kit.box('screen', 0.012, 0.14, 0.1, -0.166, y + 0.06, 0, dark);
+  kit.box('socket', 0.03, 0.06, 0.06, -0.16, y - 0.08, 0, dark);
+  kit.cyl('led', 0.03, 0.012, -0.15, y + 0.16, 0.04, glow, 'x');
+  const drop = pied ? 0.5 : 0.1;
+  kit.box('cable-drop', 0.025, drop, 0.025, -0.2, y - 0.08 - drop / 2, 0, cable);
+  kit.box('plug', 0.06, 0.035, 0.035, -0.24, y - 0.08 - drop, 0, steel);
+}
+
 function buildLockers(kit: Kit): void {
   const body = kit.paint('body', '#5C656E', 0.14);
   const door = kit.paint('door', '#8E969E', 0.16);
@@ -1699,6 +1907,7 @@ class Kit {
   ram: TransformNode | null = null;
   chuck: TransformNode | null = null;
   rollers: TransformNode[] = [];
+  battant: TransformNode | null = null;
 
   constructor(
     private readonly id: string,
@@ -1708,11 +1917,8 @@ class Kit {
   ) {}
 
   paint(suffix: string, color: string, specular: number): StandardMaterial {
-    const surface = new StandardMaterial(`${this.id}-${suffix}`, this.scene);
-    surface.diffuseColor = Color3.FromHexString(color);
-    surface.specularColor = new Color3(specular, specular, specular);
-    this.surfaces.push(surface);
-    return surface;
+    void specular;
+    return sharedMaterial(this.scene, color, materialHint(suffix));
   }
 
   pivot(name: string, x: number, y: number, z: number, parent: TransformNode = this.parent): TransformNode {
@@ -1786,7 +1992,7 @@ class Kit {
   }
 
   sphere(name: string, diameter: number, x: number, y: number, z: number, surface: StandardMaterial): Mesh {
-    const mesh = MeshBuilder.CreateSphere(`${this.id}-${name}`, { diameter, segments: 10 }, this.scene);
+    const mesh = MeshBuilder.CreateSphere(`${this.id}-${name}`, { diameter, segments: 4 }, this.scene);
     mesh.parent = this.parent;
     mesh.position.set(x, y, z);
     mesh.material = surface;
@@ -1794,17 +2000,24 @@ class Kit {
   }
 
   verre(suffix: string, color: string, alpha: number): StandardMaterial {
-    const surface = this.paint(suffix, color, 0.55);
-    surface.alpha = alpha;
-    surface.transparencyMode = Material.MATERIAL_ALPHABLEND;
-    surface.backFaceCulling = false;
-    return surface;
+    void suffix;
+    void alpha;
+    return sharedMaterial(this.scene, color, 'vitre');
   }
 
   eclat(suffix: string, color: string): StandardMaterial {
-    const surface = this.paint(suffix, color, 0.2);
-    surface.emissiveColor = Color3.FromHexString(color);
-    return surface;
+    void suffix;
+    void color;
+    return sharedMaterial(this.scene, '#F4E7C5', 'eclat');
+  }
+
+  warmth(name: string, y: number, color: string, intensity: number, range: number): void {
+    const light = new PointLight(`${this.id}-${name}`, new Vector3(0, y, 0), this.scene);
+    light.parent = this.parent;
+    light.diffuse = Color3.FromHexString(color);
+    light.specular = Color3.FromHexString(color).scale(0.25);
+    light.intensity = intensity;
+    light.range = range;
   }
 }
 
@@ -1839,22 +2052,21 @@ const RACK_GAP = 0.08;
 
 const SANS_VIBRATION = new Set<EquipmentKind>([
   'vitre',
-  'salle',
-  'porte',
   'comptoir',
   'gradins',
   'estrade',
   'archives',
   'passage',
   'lampadaire',
+  'plafonnier',
+  'fontaine',
+  'classeur',
+  'chargeur',
 ]);
 
 function mesureParDefaut(kind: EquipmentKind): Record<AxeMesure, number> {
   if (kind === 'vitre') {
     return { width: 3, depth: 0.08, height: 2.6 };
-  }
-  if (kind === 'salle') {
-    return { width: 6, depth: 5, height: 2.6 };
   }
   if (kind === 'porte') {
     return { width: 1.05, depth: 0.12, height: 2.15 };
@@ -1865,15 +2077,18 @@ function mesureParDefaut(kind: EquipmentKind): Record<AxeMesure, number> {
   if (kind === 'rack') {
     return { width: 2.7, depth: 0.9, height: 2.5 };
   }
+  if (kind === 'table') {
+    return { width: 2.4, depth: 1.2, height: 0.76 };
+  }
+  if (kind === 'classeur') {
+    return { width: 0.44, depth: 0.28, height: 0.32 };
+  }
   return { width: 1, depth: 1, height: 1 };
 }
 
 function axeUtilise(kind: EquipmentKind, axe: AxeMesure): boolean {
   if (kind === 'vitre') {
     return axe === 'width' || axe === 'height';
-  }
-  if (kind === 'salle') {
-    return true;
   }
   if (kind === 'porte') {
     return axe === 'width' || axe === 'height';
@@ -1884,6 +2099,9 @@ function axeUtilise(kind: EquipmentKind, axe: AxeMesure): boolean {
   if (kind === 'rack') {
     return axe === 'width';
   }
+  if (kind === 'table' || kind === 'classeur') {
+    return axe === 'width' || axe === 'depth';
+  }
   return false;
 }
 
@@ -1893,12 +2111,6 @@ function bornes(kind: EquipmentKind, axe: AxeMesure): [number, number] {
   }
   if (kind === 'vitre' && axe === 'height') {
     return [1.2, 4];
-  }
-  if (kind === 'salle' && (axe === 'width' || axe === 'depth')) {
-    return [2, 24];
-  }
-  if (kind === 'salle' && axe === 'height') {
-    return [2.2, 4.5];
   }
   if (kind === 'porte' && axe === 'width') {
     return [0.7, 2.4];
@@ -1915,32 +2127,30 @@ function bornes(kind: EquipmentKind, axe: AxeMesure): [number, number] {
   if (kind === 'rack' && axe === 'width') {
     return [1.2, 24];
   }
+  if (kind === 'table' && axe === 'width') {
+    return [0.6, 8];
+  }
+  if (kind === 'table' && axe === 'depth') {
+    return [0.5, 4];
+  }
+  if (kind === 'classeur' && axe === 'width') {
+    return [0.05, 4];
+  }
+  if (kind === 'classeur' && axe === 'depth') {
+    return [0.18, 0.6];
+  }
   return [0.2, 30];
 }
 
 function obstacleDe(kind: EquipmentKind): boolean {
   return kind === 'estrade'
     || kind === 'vitre'
-    || kind === 'porte'
-    || kind === 'salle'
     || kind === 'comptoir'
     || kind === 'gradins'
     || kind === 'archives'
     || kind === 'lampadaire'
-    || kind === 'quai';
-}
-
-function mursDeSalle(width: number, depth: number): { localX: number; localZ: number; halfX: number; halfZ: number }[] {
-  const thickness = 0.06;
-  const door = Math.min(1.8, Math.max(1.4, width - 1));
-  const side = (width - door) / 2;
-  return [
-    { localX: 0, localZ: -depth / 2, halfX: width / 2, halfZ: thickness },
-    { localX: -width / 2, localZ: 0, halfX: thickness, halfZ: depth / 2 },
-    { localX: width / 2, localZ: 0, halfX: thickness, halfZ: depth / 2 },
-    { localX: -(door + side) / 2, localZ: depth / 2, halfX: side / 2, halfZ: thickness },
-    { localX: (door + side) / 2, localZ: depth / 2, halfX: side / 2, halfZ: thickness },
-  ];
+    || kind === 'quai'
+    || kind === 'fontaine';
 }
 
 function clampFloors(value: number, fallback: number): number {

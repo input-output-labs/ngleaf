@@ -34,8 +34,13 @@ function instantiate(definition: EntityDefinition): AbstractEntity {
       return new BuildingEntity(definition);
     case 'ground':
       return new GroundEntity(definition);
-    case 'vehicle':
-      return new VehicleEntity(definition);
+    case 'vehicle': {
+      const vehicle = new VehicleEntity(definition);
+      for (const behaviour of definition.behaviours ?? []) {
+        vehicle.adopt(behaviour);
+      }
+      return vehicle;
+    }
     case 'agent': {
       const agent = new AgentEntity(definition);
       for (const behaviour of definition.behaviours ?? []) {
@@ -50,8 +55,13 @@ function instantiate(definition: EntityDefinition): AbstractEntity {
       }
       return bird;
     }
-    case 'equipment':
-      return new EquipmentEntity(definition);
+    case 'equipment': {
+      const equipment = new EquipmentEntity(definition);
+      for (const behaviour of definition.behaviours ?? []) {
+        equipment.adopt(behaviour);
+      }
+      return equipment;
+    }
     case 'cargo':
       return new CargoEntity(definition);
     case 'vegetation':

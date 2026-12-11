@@ -7,8 +7,10 @@ import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import '@babylonjs/core/Rendering/outlineRenderer';
 import { Scene } from '@babylonjs/core/scene';
 import { EntityMetadataOptions, isHeldNode } from './abstract-entity';
+import { markDriven } from './batch-thin';
 import { AnimationClip } from './animation-command';
 import { MovableEntity } from './movable-entity';
+import { materialHint, sharedMaterial } from './scene-palette';
 import { Vec3 } from './vec3';
 
 export const VEHICLE_KINDS = [
@@ -304,9 +306,6 @@ export class VehicleEntity extends MovableEntity {
         }
         child.dispose(false, false);
       }
-      for (const surface of this.surfaces) {
-        surface.dispose();
-      }
       this.surfaces = [];
       this.build(scene);
       for (const entity of this.getCarried()) {
@@ -467,12 +466,8 @@ class Parts {
   ) {}
 
   paint(suffix: string, color: string, specular: number): StandardMaterial {
-    const surface = new StandardMaterial(`${this.id}-${suffix}`, this.scene);
-    surface.diffuseColor = Color3.FromHexString(color);
-    surface.specularColor = new Color3(specular, specular, specular);
-    surface.specularPower = specular > 0.2 ? 32 : 48;
-    this.surfaces.push(surface);
-    return surface;
+    void specular;
+    return sharedMaterial(this.scene, color, materialHint(suffix));
   }
 
   box(
@@ -505,6 +500,7 @@ class Parts {
     axle.parent = this.parent;
     axle.position.set(x, radius, z);
     axle.rotation.x = Math.PI / 2;
+    markDriven(axle);
 
     const wheel = MeshBuilder.CreateCylinder(`${this.id}-${name}`, {
       diameter: radius * 2,
@@ -773,8 +769,6 @@ function buildBus(parts: Parts): void {
   const stripe = parts.paint('stripe', look.accent, 0.22);
   const dark = parts.paint('dark', look.dark, 0.1);
   const glass = parts.paint('glass', look.glass, 0.4);
-  glass.alpha = 0.42;
-  glass.transparencyMode = 2;
   const seat = parts.paint('seat', look.accent, 0.08);
   const tire = parts.paint('tire', '#1A1D21', 0.04);
   const hub = parts.paint('hub', '#C5C8CC', 0.35);

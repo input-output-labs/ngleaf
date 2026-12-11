@@ -9,8 +9,10 @@ import {
   ViewChild,
 } from '@angular/core';
 import { ArcRotateCamera } from '@babylonjs/core/Cameras/arcRotateCamera';
+import { ArcRotateCameraMouseWheelInput } from '@babylonjs/core/Cameras/Inputs/arcRotateCameraMouseWheelInput';
 import '@babylonjs/core/Culling/ray';
 import { Engine } from '@babylonjs/core/Engines/engine';
+import { Inspector } from '@babylonjs/inspector';
 import { PointerEventTypes, PointerInfo } from '@babylonjs/core/Events/pointerEvents';
 import { DirectionalLight } from '@babylonjs/core/Lights/directionalLight';
 import { HemisphericLight } from '@babylonjs/core/Lights/hemisphericLight';
@@ -26,10 +28,12 @@ import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder';
 import { Observer } from '@babylonjs/core/Misc/observable';
 import { Scene } from '@babylonjs/core/scene';
 import { AbstractEntity } from '../entities/abstract-entity';
+import { syncPooledInstances } from '../entities/shared-thin';
 import { BuildingEntity, VisionBatiment } from '../entities/building-entity';
 import { MovableEntity } from '../entities/movable-entity';
 import type { BiomeId } from '../entities/scene-file';
 import { Vec3 } from '../entities/vec3';
+import { sharedMaterial } from '../entities/scene-palette';
 import { SkyDome, skyGradient } from './sky-dome';
 
 @Component({
@@ -76,13 +80,19 @@ export class Viewer3dComponent implements AfterViewInit, OnDestroy {
   private gizmoNotifyAt = 0;
   private tracked: AbstractEntity | null = null;
   private hoverText: string | null = null;
+  /** Ground point held under the cursor during a right-drag. */
+  private groundAnchor: { x: number; z: number } | null = null;
   private readonly hideHoverLabel = (): void => {
+    this.groundAnchor = null;
     const label = this.hoverLabel?.nativeElement;
     if (!label) {
       return;
     }
     label.hidden = true;
     this.hoverText = null;
+  };
+  private readonly blockContextMenu = (event: Event): void => {
+    event.preventDefault();
   };
 
   constructor(
@@ -98,6 +108,7 @@ export class Viewer3dComponent implements AfterViewInit, OnDestroy {
     this.destroyed = true;
     this.resizeObserver?.disconnect();
     this.canvas?.nativeElement.removeEventListener('pointerleave', this.hideHoverLabel);
+    this.canvas?.nativeElement.removeEventListener('contextmenu', this.blockContextMenu);
     this.scene?.onPointerObservable.remove(this.pointerObserver);
     this.engine?.stopRenderLoop();
     this.disposeGizmo();
@@ -202,10 +213,7 @@ export class Viewer3dComponent implements AfterViewInit, OnDestroy {
       return;
     }
     const scene = this.scene;
-    const material = new StandardMaterial('route-material', scene);
-    material.diffuseColor = new Color3(1, 0.45, 0);
-    material.emissiveColor = new Color3(1, 0.35, 0);
-    material.specularColor = Color3.Black();
+    const material = sharedMaterial(scene, '#E07A2F');
     this.routeMaterial = material;
 
     const path = points.map((point) => new Vector3(point.x, (point.y ?? 0) + 0.28, point.z));
@@ -216,7 +224,7 @@ export class Viewer3dComponent implements AfterViewInit, OnDestroy {
 
     for (let index = 1; index < points.length; index += 1) {
       const point = points[index];
-      const marker = MeshBuilder.CreateSphere('route-point', { diameter: 0.85, segments: 10 }, scene);
+      const marker = MeshBuilder.CreateSphere('route-point', { diameter: 0.85, segments: 4 }, scene);
       marker.position.set(point.x, (point.y ?? 0) + 0.5, point.z);
       marker.material = material;
       marker.isPickable = false;
@@ -247,6 +255,7 @@ export class Viewer3dComponent implements AfterViewInit, OnDestroy {
     const canvas = this.canvas.nativeElement;
     this.engine = new Engine(canvas, true, { stencil: true }, true);
     this.scene = this.createScene(canvas);
+    Inspector.Show(this.scene, { overlay: true });
     for (const entity of this.entities.values()) {
       if (!entity.isAttached) {
         entity.attach(this.scene);
@@ -255,6 +264,7 @@ export class Viewer3dComponent implements AfterViewInit, OnDestroy {
     const engine = this.engine;
     const scene = this.scene;
     canvas.addEventListener('pointerleave', this.hideHoverLabel);
+    canvas.addEventListener('contextmenu', this.blockContextMenu);
     this.pointerObserver = scene.onPointerObservable.add((info) => this.onPointer(info));
     this.lastFrame = 0;
     engine.runRenderLoop(() => {
@@ -269,6 +279,7 @@ export class Viewer3dComponent implements AfterViewInit, OnDestroy {
       this.followTracked();
       this.advanceDay();
       this.revealInteriors();
+      this.updateDetailLods();
       scene.render();
     });
     this.resizeObserver = new ResizeObserver(() => engine.resize());
@@ -282,9 +293,14 @@ export class Viewer3dComponent implements AfterViewInit, OnDestroy {
 
     const camera = new ArcRotateCamera('camera', Math.PI / 2 - 0.42, 1.05, 58, new Vector3(0, 4, 1), scene);
     camera.attachControl(canvas, true);
-    camera.lowerRadiusLimit = 2;
-    camera.wheelDeltaPercentage = 0.01;
-    camera.panningSensibility = 80;
+    camera.lowerRadiusLimit = 0.2;
+    camera.minZ = 0.05;
+    camera.panningSensibility = 0;
+    const wheel = camera.inputs.attached['mousewheel'];
+    if (wheel instanceof ArcRotateCameraMouseWheelInput) {
+      wheel.customComputeDeltaFromMouseWheel = (wheelDelta, input) => zoomStep(wheelDelta, input.camera.radius);
+    }
+    camera.panningAxis = new Vector3(1, 0, 1);
     camera.onAfterCheckInputsObservable.add(() => this.keepCameraAboveGround());
     this.keepCameraAboveGround();
 
@@ -301,7 +317,18 @@ export class Viewer3dComponent implements AfterViewInit, OnDestroy {
     if (!this.scene) {
       return;
     }
+    if (info.type === PointerEventTypes.POINTERDOWN) {
+      this.beginGroundDrag(info.event as PointerEvent);
+      return;
+    }
+    if (info.type === PointerEventTypes.POINTERUP) {
+      if ((info.event as PointerEvent).button === 2) {
+        this.groundAnchor = null;
+      }
+      return;
+    }
     if (info.type === PointerEventTypes.POINTERMOVE) {
+      this.dragGround();
       this.updateHoverLabel();
       return;
     }
@@ -327,6 +354,53 @@ export class Viewer3dComponent implements AfterViewInit, OnDestroy {
       return;
     }
     this.ngZone.run(() => this.applySelection(entity?.id ?? null));
+  }
+
+  private beginGroundDrag(event: PointerEvent): void {
+    if (event.button !== 2) {
+      return;
+    }
+    const camera = this.scene?.activeCamera;
+    if (camera instanceof ArcRotateCamera) {
+      camera.movement.resetPanVelocity();
+    }
+    this.groundAnchor = this.groundUnderCursor();
+  }
+
+  /** Slides the view so the point grabbed at the start of the drag stays under the cursor. */
+  private dragGround(): void {
+    const anchor = this.groundAnchor;
+    const camera = this.scene?.activeCamera;
+    if (!anchor || !(camera instanceof ArcRotateCamera)) {
+      return;
+    }
+    const hit = this.groundUnderCursor();
+    if (!hit) {
+      return;
+    }
+    camera.target.x += anchor.x - hit.x;
+    camera.target.z += anchor.z - hit.z;
+    camera.getViewMatrix(true);
+  }
+
+  private groundUnderCursor(): { x: number; z: number } | null {
+    const scene = this.scene;
+    const camera = scene?.activeCamera;
+    if (!scene || !camera) {
+      return null;
+    }
+    const ray = scene.createPickingRay(scene.pointerX, scene.pointerY, Matrix.Identity(), camera, false);
+    if (ray.direction.y > -1e-4) {
+      return null;
+    }
+    const distance = -ray.origin.y / ray.direction.y;
+    if (!Number.isFinite(distance) || distance <= 0 || distance > 4000) {
+      return null;
+    }
+    return {
+      x: ray.origin.x + ray.direction.x * distance,
+      z: ray.origin.z + ray.direction.z * distance,
+    };
   }
 
   private updateHoverLabel(): void {
@@ -363,7 +437,7 @@ export class Viewer3dComponent implements AfterViewInit, OnDestroy {
     if (!pick.hit) {
       return null;
     }
-    const id = this.entityIdFrom(pick.pickedMesh);
+    const id = this.entityIdFrom(pick.pickedMesh, pick.thinInstanceIndex);
     if (!id) {
       return null;
     }
@@ -486,7 +560,11 @@ export class Viewer3dComponent implements AfterViewInit, OnDestroy {
     canvas.style.cursor = this.pickingMap ? 'crosshair' : this.grabbing ? 'grab' : '';
   }
 
-  private entityIdFrom(mesh: AbstractMesh | null): string | undefined {
+  private entityIdFrom(mesh: AbstractMesh | null, thinInstanceIndex = -1): string | undefined {
+    const owners = (mesh?.metadata as { thinOwners?: string[] } | null)?.thinOwners;
+    if (owners && thinInstanceIndex >= 0 && thinInstanceIndex < owners.length) {
+      return owners[thinInstanceIndex];
+    }
     let current: Node | null = mesh;
     while (current) {
       const id = (current.metadata as { entityId?: unknown } | null)?.entityId;
@@ -661,6 +739,19 @@ export class Viewer3dComponent implements AfterViewInit, OnDestroy {
     });
   }
 
+  private updateDetailLods(): void {
+    const scene = this.scene;
+    const camera = scene?.activeCamera;
+    if (!scene || !camera) {
+      return;
+    }
+    const position = camera.globalPosition;
+    for (const entity of this.entities.values()) {
+      entity.updateDetailLod(position);
+    }
+    syncPooledInstances(scene, position);
+  }
+
   private revealInteriors(): void {
     const camera = this.scene?.activeCamera;
     if (!camera) {
@@ -776,7 +867,6 @@ export class Viewer3dComponent implements AfterViewInit, OnDestroy {
       mesh.dispose(false, false);
     }
     this.routeMeshes = [];
-    this.routeMaterial?.dispose();
     this.routeMaterial = null;
   }
 
@@ -793,4 +883,15 @@ function realHour(date = new Date()): number {
 
 function clamp01(value: number): number {
   return Math.min(1, Math.max(0, value));
+}
+
+/** One wheel notch is a delta of 100. It moves 5% of the radius, and at least 50 cm. */
+function zoomStep(wheelDelta: number, radius: number): number {
+  const notches = wheelDelta * 0.01;
+  const span = Math.abs(notches);
+  if (span === 0) {
+    return 0;
+  }
+  const distance = Math.max(span * radius * 0.03, span * 0.25);
+  return Math.sign(notches) * distance;
 }

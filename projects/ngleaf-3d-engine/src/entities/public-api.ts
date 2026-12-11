@@ -3,7 +3,7 @@ export * from './abstract-entity';
 export * from './movable-entity';
 export * from './movement-command';
 export * from './animation-command';
-export type { Behaviour, BehaviourSummary, Gesture, Habits, Profile, Reaction } from './behaviour';
+export type { Behaviour, BehaviourSummary, DoorPassage, Gesture, Habits, Profile, Reaction, Shuttle, Waiting } from './behaviour';
 export * from './orchestration';
 export * from './solid-map';
 export * from './cube-entity';

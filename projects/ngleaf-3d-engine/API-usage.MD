@@ -59,13 +59,19 @@ The view (`lf3d-viewer`) advances movement, pickups, commands, and orchestration
 | `lookAt(x, y, z, radius = 68)` | Restores the overview angle. |
 | `track(entity or null)` | The camera follows the entity while it moves. |
 
-The camera does not go under the ground: it stops 30 cm above it, and the target does not go below `y = 0`. The sky is a dome fixed at the origin. It does not follow the camera. Its colours follow the biome and the hour.
+Each wheel notch moves the camera by 5% of its distance to the target, and never less than 50 cm. Right-drag keeps the ground point under the cursor, so the same gesture travels farther when the camera is higher. The camera does not go under the ground: it stops 30 cm above it, and the target does not go below `y = 0`. The sky is a dome fixed at the origin. It does not follow the camera. Its colours follow the biome and the hour.
+
+Entity colours come from one shared palette of 30 materials: 28 swatches, one ground atlas and one screen atlas. A requested colour snaps to the nearest swatch, so a blue car and blue trousers are the same material. Glass is always the shared pane, including `windowColor`. Selecting a cube draws an outline and leaves the shared colour unchanged. The sky dome stays its own shader. A ground takes its stacking order from `zIndex` at creation. A higher value is drawn on top of a lower one, without flickering, even when the planes coincide.
+
+Repeated copies of one part are thin instances of a single mesh. Inside one object that covers pallet planks, barrel hoops, rack uprights, binder covers, flower heads, eyes, limbs, wings, wheels, conveyor rollers, palm fronds and the other identical pieces. A spinning parent (an axle, a wing, a roller) keeps its motion: the copy's matrix is rewritten each frame. The lathe chuck stays a separate mesh, one per machine. Scenery props share one mesh per distinct shape, so a cow's four legs are four instances rather than vertices welded into the body. Matching window frames share a mesh per wall, and opposite parapets share one, because they hide together. Barrel bodies, and every part of office equipment (desks, chairs, screens, doors, glass, shelves and the rest of that set), share meshes across the scene. Each copy keeps its own position, rotation and size. Picking still selects the object under the pointer. An outline follows every copy of a shared mesh, so barrel bodies and office parts do not draw a selection outline.
+
+Small parts disappear as the camera moves away, and come back as it comes closer. A person loses eyes, then hair. A box loses its tape, a barrel its hoops. A vehicle loses hub caps, headlamps, and stripes. Equipment loses labels, cups, handles, cables, and screens. Flowers lose their blooms. The body of each object stays. The view decides this; there is no caller setting.
 
 ## Creating an entity
 
 `createEntity(definition)` builds the entity described by an `EntityDefinition`, the same shape as `scene.json`. Then call `viewer.addEntity(entity)`.
 
-`extendScene(file)` completes a `SceneFile` with the biome's generated scenery (ground, vegetation, `decor-` objects). Those objects are not selectable.
+`extendScene(file)` completes a `SceneFile` with the biome's generated scenery (ground, vegetation, `decor-` objects). Those objects are not selectable. Every entity definition accepts `selectable`. It is false when omitted, so a click selects the entity only when the field is `true`.
 
 Classes can also be constructed directly (`new AgentEntity({ ... })`, and so on). Shared options: `id`, `position`, `rotation`. Without an `id`, one is generated.
 
@@ -87,7 +93,7 @@ Variants, by `kind` or by their dedicated field:
 
 - Vehicles: `camion`, `voiture`, `transpalette`, `chariot`, `helicoptere`, `bus`, `fourgon`. The `look` only changes colours and silhouette: `atelier`, `secours`, `nuit`, `foret`, `chantier`, `noir`, `argent`, `livraison`, `creme`, `lagon`. `getLook` and `setLook` read and change it. Speed, carrying, and size stay those of the `kind`. The bus loads onto its eight interior seats (four rows of two). The van loads into its cargo bed.
 - Cargo: `palette`, `bac`, `carton`, `tonneau`.
-- Equipment: `presse`, `tour`, `fraiseuse`, `soudure`, `cabine`, `robot`, `poste`, `convoyeur`, `rack`, `quai`, `reception`, `extincteur`, `issue`, `barriere`, `ligne`, `armoire`, `compresseur`, `tuyaux`, `bureau`, `chaise`, `ecran`, `imprimante`, `dossiers`, `tableau`, `plante`, `table`, `cloison`, `cafe`, `casiers`, `vitre`, `salle`, `porte`, `comptoir`, `gradins`, `estrade`, `archives`, `passage`, `lampadaire`. A chair has a `chairLook`: `bureau`, `fauteuil`, `canape`. `getChairLook` and `setChairLook`. The glass wall, the room, the door, and the crossing have `width`, `depth`, and `height` in metres, for the measures that describe them. A rack uses `width` (1.2 to 24 m, default 2.7) and `floors` (1 to 8, default 3). `getFloors` and `setFloors`. Shelves stay 0.75 m apart, so more floors make a taller rack. When the width exceeds one bay of 2.7 m, extra uprights are added so no span is longer than that bay. Objects carried by a rack sit on the shelves, from the bottom shelf upward and from the left of each bay to the right, centered as a group. A load taller than the gap between two shelves goes on the top shelf. `getWidth`, `setWidth`, `getDepth`, `setDepth`, `getHeight`, `setHeight`. The room is open on top and has a doorway on its front face. A conveyor has a `path`: at least two points `{ x, y, z }` in metres, in its local frame. `y` is the altitude of the belt top; when omitted it is 0.64. Raising or lowering `y` from one point to the next makes that belt climb or descend. `getPath` and `setPath`. Each segment between two points is a belt. At a bend, the next belt starts at the end of the previous one, so the two belts do not overlap. Carried objects queue at the start of the belt in FIFO order: the first one loaded is the first to leave. An object handed over while the belt is moving still joins at the start of the belt, behind the load that has already moved on. The `defilement` animation spins the rollers and moves the load through one full trip, then returns it to the start. With `setDropsAutomatically(true)`, an item that reaches the end is dropped on the ground just past the belt instead of going back to the start. With `setAutoTransfer(entity)`, that item is given to `entity` instead. The dock, the stage, the glass wall, the door, the room, the counter, the bleachers, the archives, and the street light are solid. The other equipment is not.
+- Equipment: `presse`, `tour`, `fraiseuse`, `soudure`, `cabine`, `robot`, `poste`, `convoyeur`, `rack`, `quai`, `reception`, `extincteur`, `issue`, `barriere`, `ligne`, `armoire`, `compresseur`, `tuyaux`, `bureau`, `chaise`, `ecran`, `imprimante`, `dossiers`, `classeur`, `tableau`, `plante`, `table`, `cloison`, `cafe`, `casiers`, `vitre`, `porte`, `comptoir`, `gradins`, `estrade`, `archives`, `passage`, `lampadaire`. A chair has a `chairLook`: `bureau`, `fauteuil`, `canape`. `getChairLook` and `setChairLook`. A meeting table and a row of binders use `width` (local X) and `depth` (local Z). A table defaults to 2.4 m by 1.2 m, from 0.6 to 8 m wide and 0.5 to 4 m deep. Binders default to 0.44 m by 0.28 m, from 0.05 to 4 m wide and 0.18 to 0.6 m deep; the row fills with one binder about every 5.5 cm. The glass wall, the door, and the crossing have `width`, `depth`, and `height` in metres, for the measures that describe them. A rack uses `width` (1.2 to 24 m, default 2.7) and `floors` (1 to 8, default 3). `getFloors` and `setFloors`. Shelves stay 0.75 m apart, so more floors make a taller rack. When the width exceeds one bay of 2.7 m, extra uprights are added so no span is longer than that bay. Objects carried by a rack sit on the shelves, from the bottom shelf upward and from the left of each bay to the right, centered as a group. A load taller than the gap between two shelves goes on the top shelf. `getWidth`, `setWidth`, `getDepth`, `setDepth`, `getHeight`, `setHeight`. A conveyor has a `path`: at least two points `{ x, y, z }` in metres, in its local frame. `y` is the altitude of the belt top; when omitted it is 0.64. Raising or lowering `y` from one point to the next makes that belt climb or descend. `getPath` and `setPath`. Each segment between two points is a belt. At a bend, the next belt starts at the end of the previous one, so the two belts do not overlap. Carried objects queue at the start of the belt in FIFO order: the first one loaded is the first to leave. An object handed over while the belt is moving still joins at the start of the belt, behind the load that has already moved on. The `defilement` animation spins the rollers and moves the load through one full trip, then returns it to the start. With `setDropsAutomatically(true)`, an item that reaches the end is dropped on the ground just past the belt instead of going back to the start. With `setAutoTransfer(entity)`, that item is given to `entity` instead. The dock, the stage, the glass wall, the door, the counter, the bleachers, the archives, and the street light are solid. The other equipment is not.
 - Vegetation: `arbre`, `sapin`, `arbuste`, `haie`, `fleurs`, `pot`. Ten species: `chene`, `bouleau`, `saule`, `pin`, `cerisier`, `erable`, `olivier`, `cypres`, `baobab`, `palmier`. Each has its own silhouette. Choose them with `kind`, like the other plants.
 - Birds: `mouette`, `corbeau`, `pigeon`, `moineau`, `merle`, `mesange`, `rouge-gorge`, `hirondelle`, `pie`, `canard`. `getKind` and `setKind`. They fly at 3.2 m, with a small arc, and flap their wings. Animations: `vol`, `pose`.
 - Screens: `ordinateur`, `poster`, `hologramme`. The text is `text`, the font size `fontSize` (12 to 120), and the colour `ink`. The panel has `width` (0.3 to 8 m), `height` (0.2 to 4.5 m), and a background `background`. Without those measures, the kind supplies the size and the background. `getText`, `setText`, `getFontSize`, `setFontSize`, `getInk`, `setInk`, `getWidth`, `setWidth`, `getHeight`, `setHeight`, `getBackground`, `setBackground`. A small blue panel with white text makes a room plate. A large panel makes a wall screen or a sign. The readable face looks toward local +Z. Animations: `defilement` (the text scrolls), `scintillement`, `frappe` (the letters appear), `balayage`.
@@ -96,7 +102,7 @@ Variants, by `kind` or by their dedicated field:
 - Agent: skins `claire`, `doree`, `mate`, `brune`, `ebene`; outfits `travail`, `visible`, `chemise`, `blouse`; hair `court`, `long`, `chignon`, `boucles`, `chauve`; colours `noir`, `chatain`, `blond`, `roux`, `gris`. Build `fluette`, `mince`, `moyenne`, `ronde`, `forte`: it widens the shoulders, the belly, and the limbs, not the height. `getCorpulence` and `setCorpulence`. The `photo` animation raises a camera in front of the face and blinks the flash.
 - Biomes: `campagne`, `foret`, `desert`, `plage`, `ville`. The scenery added around the factory depends on the biome. Countryside: cow, well, scarecrow. Forest: fern, stump, mossy rock. Desert: cactus, barrel cactus, tent, skull. Beach: buoy, sandcastle, board. City: bin, sign, fire hydrant.
 
-A building is described with `width`, `height`, `depth`, and `openings`. An opening has `type` (`door` or `window`), `wall` (`front`, `back`, `left`, `right`), `along`, `width`, `height`, and an optional `sill`. Only doors are passages. The interior can be walked through. Windows stay closed.
+A building has a `kind`: `batiment` (the hall, the default when `kind` is omitted) or `salle` (an open-top room). `getKind` and `setKind`. Both are described with `width`, `height`, and `depth`. An opening has `type` (`door` or `window`), `wall` (`front`, `back`, `left`, `right`), `along`, `width`, `height`, and an optional `sill`. Only doors are passages. The interior can be walked through. Windows stay closed. A room ignores the roof, the chimney, and the windows: it is a floor and four walls, and each door is a passage 2.2 m high. Without openings, a room has one door in the middle of the front wall. `setWidth`, `setDepth`, and `setHeight` resize it (2 to 24 m wide and deep, 2.2 to 4.5 m high).
 
 ## Pose, selection, carrying
 
@@ -116,8 +122,8 @@ visitor.setMetadata({ service: 'dock' });
 ```
 
 - `gizmoAnchor()` gives the displayed node, or `null` when the entity is carried or detached. `commitGizmoPose()` copies that node into the position and the rotation. The view uses it for `setGizmo`.
-- `setSelectable`, `isSelectable`, `setHighlighted`.
-- `setHoverLabel`, `setHoverLabelEnabled`. Identifiers that start with `decor-` are not selectable.
+- `setSelectable`, `isSelectable`, `setHighlighted`. An entity is not selectable unless `selectable: true` is set on its definition or on its constructor options. `isSelectable()` reads the flag. Identifiers that start with `decor-` stay unselectable either way.
+- `setHoverLabel`, `setHoverLabelEnabled`.
 - `isPortable()`: true for cubes and cargo.
 - `isSolid()`, `solidHeight()`, `solidHalfExtents()`, `solidParts()`, `pathClearance()`, `maxStep()`. See the solid map.
 - `carry(entity)`, `getCarried()`, `dropCarried(objects?)`, `passCarriedTo(receiver, objects?)`, `getHolder()`, `isHandingOff()`, `isPassing()`. `localSize()` is the width and height of the entity's own meshes, in metres, without the objects it carries.
@@ -252,11 +258,27 @@ agent.adopt({
   duration: 1.6,
   cooldown: 9,
 });
+
+agent.adopt({
+  type: 'attente',
+  name: "File d'attente",
+});
+
+agent.adopt({
+  type: 'navette',
+  name: 'Shuttle',
+  from: { x: 2, z: -26 },
+  yaw: -Math.PI / 2,
+  to: { x: 58, z: -62 },
+  cargo: ['carton-42-0'],
+});
 ```
 
 - `habits`: after a wait drawn at random between `pause[0]` and `pause[1]` seconds, one gesture is chosen from `gestures`. `play` plays an animation. `go` goes to the point, then plays `then.animation` when there is one. `tree` sends the entity to another tree in the scene. `factory` approaches the nearest building, staying outside. Two habits do not start at the same time. Nothing starts while a command or an orchestration is in progress.
 - `reaction`: when the entity sees another agent (`who: 'agent'`) or a vehicle of one of the `kinds`, it plays `animation` for `duration` seconds, at most 5, then the animation stops and the task resumes. `flee: true` also makes it move away from what it sees; when the delay ends it stops and resumes the route in progress. `cooldown` is the delay before it can react again. It does not cut a command, an animation, or an orchestration that was already requested. If a request arrives during the reaction, the reaction stops immediately.
-- Any animation started by a behaviour, habit or reaction, stops after 5 seconds. The entity then resumes its task.
+- `attente`: a person waiting in a queue. After a short pause it does one marked gesture, then another: scratches its head (`gratte-tete`), scratches the back of one calf with the opposite foot (`gratte-mollet`), sits down for a few seconds (`assis`), or walks a couple of metres and comes back to its spot, facing the same way. `animation` is only the quiet pose between gestures (default `attente`). A requested command, animation, or orchestration stops it. If it was away from its spot, it returns there once the task is over. A reaction or an active habit takes the body first.
+- `navette`: a vehicle shuttles between `from` (its berth; otherwise where it stands the first time) and `to`. While `cargo` lists entity ids, it carries those parcels for the whole round trip, waits a moment at each end, then leaves again. With an empty `cargo`, it returns to its berth and stays there. Adopting the same name again only updates the parcel list and the stops; a trip already under way continues. A requested command, animation, or orchestration stops the trip, then the shuttle resumes. `yaw` is the heading restored at the berth.
+- Any animation started by a habit or a reaction stops after 5 seconds. The entity then resumes its task. The queue gestures last for their own short span, then the person waits again.
 
 `profile()` says what others can notice: `{ agent: true }` for an agent, `{ vehicle: kind }` for a vehicle.
 
@@ -267,7 +289,7 @@ The engine knows which objects block a ground route, and up to what height.
 - `isSolid()` says whether the entity blocks. A carried entity does not block.
 - `solidHeight()` is the obstacle height, in metres, from its base. The top is at `position.y + solidHeight()`.
 - `solidHalfExtents()` is the local half footprint `{ halfX, halfZ }`, or `null`.
-- `solidParts()` splits that footprint. A building is its walls, with a hole at each door. A room is its walls, with a passage on the front face. The rest is one centred box.
+- `solidParts()` splits that footprint. A building is its walls, with a hole at each door. A room is the same walls, with no roof. The rest is one centred box.
 - `maxStep()` is the highest step, in metres above the ground, that this movable can cross. Above that, it walks around.
 - `pathClearance()` is the margin, in metres, between the route centre and the edge of an obstacle that is too tall. Default 0.45 m. A vehicle uses the smaller half-width of its size, plus 0.20 m.
 - `detourAroundSolids(movable, points)` inserts the detours and the altitudes. If it finds no path, it leaves the straight segment, which goes through. `solidFootprints()` describes the footprints of the moment. `trackEntity` and `untrackEntity` are called by `attach` and `detach`.
@@ -279,9 +301,9 @@ These are solid:
 - a stage, 0.37 m;
 - a loading dock, 1.05 m;
 - a counter, 1.12 m;
-- a glass wall, a door, or a room, at their `height` (2.60 m, 2.15 m, and 2.60 m by default). The room is crossed through its door;
+- a glass wall or a door, at their `height` (2.60 m and 2.15 m by default);
 - bleachers, 2.20 m;
 - archives, 2 m;
 - a street light, 3.60 m.
 
-Ground clearance: agent 1.20 m, truck 0.35 m, bus 0.30 m, van 0.25 m, car and forklift 0.20 m, pallet jack 0.08 m. The helicopter and the birds fly over. An agent therefore crosses the stage, the dock, the counter, and the pallet jack, then comes back down. A wall, a room, a street light, or a car is still walked around.
+Ground clearance: agent 1.20 m, truck 0.35 m, bus 0.30 m, van 0.25 m, car and forklift 0.20 m, pallet jack 0.08 m. The helicopter and the birds fly over. An agent therefore crosses the stage, the dock, the counter, and the pallet jack, then comes back down. A wall, a street light, or a car is still walked around. A room is walked around except through its doors.

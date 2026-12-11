@@ -5,6 +5,8 @@ import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import '@babylonjs/core/Rendering/outlineRenderer';
 import { Scene } from '@babylonjs/core/scene';
+import { markDriven } from './batch-thin';
+import { materialHint, sharedMaterial } from './scene-palette';
 import { EntityMetadataOptions, isHeldNode } from './abstract-entity';
 import { AnimationClip } from './animation-command';
 import { MovableEntity } from './movable-entity';
@@ -284,6 +286,27 @@ export class AgentEntity extends MovableEntity {
         release: () => this.reposerAgent(),
       },
       {
+        id: 'attente',
+        name: 'Queue',
+        duration: 6.8,
+        apply: (temps) => this.poserAttente(temps),
+        release: () => this.reposerAgent(),
+      },
+      {
+        id: 'gratte-tete',
+        name: 'Scratch head',
+        duration: 2.8,
+        apply: (temps) => this.poserGratteTete(temps),
+        release: () => this.reposerAgent(),
+      },
+      {
+        id: 'gratte-mollet',
+        name: 'Scratch calf',
+        duration: 2.6,
+        apply: (temps) => this.poserGratteMollet(temps),
+        release: () => this.reposerAgent(),
+      },
+      {
         id: 'salut',
         name: 'Wave',
         duration: 1.8,
@@ -368,9 +391,6 @@ export class AgentEntity extends MovableEntity {
         }
         child.dispose(false, false);
       }
-      for (const surface of this.surfaces) {
-        surface.dispose();
-      }
       this.surfaces = [];
       this.build(scene);
       if (this.root && this.isHighlighted) {
@@ -407,9 +427,9 @@ export class AgentEntity extends MovableEntity {
       parts.box('stripe', 0.03, 0.07, torsoWidth + 0.02, torsoX - torsoDepth / 2 - 0.01, look.torsoY, 0, band);
     }
     parts.box('neck', 0.08 * limb, 0.08, 0.08 * body.width, 0, 1.48, 0, skin);
-    parts.sphere('head', 0.25, 0, 1.64, 0, skin);
-    parts.sphere('eye-left', 0.04, -0.14, 1.67, 0.045, eye);
-    parts.sphere('eye-right', 0.04, -0.14, 1.67, -0.045, eye);
+    parts.sphere('head', 0.25, 0, 1.64, 0, skin, 3);
+    parts.sphere('eye-left', 0.04, -0.14, 1.67, 0.045, eye, 2);
+    parts.sphere('eye-right', 0.04, -0.14, 1.67, -0.045, eye, 2);
     addHair(parts, this.hair, hair);
 
     const leg = (side: string, z: number) => {
@@ -436,10 +456,13 @@ export class AgentEntity extends MovableEntity {
       leftArm: arm('arm-left', shoulder),
       rightArm: arm('arm-right', -shoulder),
     };
+    markDriven(this.limbs.leftLeg);
+    markDriven(this.limbs.rightLeg);
+    markDriven(this.limbs.leftArm);
+    markDriven(this.limbs.rightArm);
     this.hold = parts.pivot('hold', this.holdPoint(), 1.4, 0);
     const boitier = parts.paint('camera', '#1C2126', 0.25);
     const eclat = parts.paint('flash', '#F4E7C5', 0.2);
-    eclat.emissiveColor = new Color3(1, 0.97, 0.82);
     this.appareil = parts.box('appareil', 0.14, 0.08, 0.06, -0.05, -0.5, 0, boitier, this.limbs.rightArm);
     this.flash = parts.box('flash', 0.04, 0.035, 0.02, -0.12, -0.46, 0.02, eclat, this.limbs.rightArm);
     this.appareil.isVisible = false;
@@ -451,6 +474,47 @@ export class AgentEntity extends MovableEntity {
     const depth = 0.2 * CORPULENCE[this.corpulence].depth;
     const front = -(depth - 0.2) / 2 - depth / 2;
     return Math.min(-0.58, front - 0.4);
+  }
+
+  /** Le bras monte sur le crâne et frotte. */
+  private poserGratteTete(temps: number): void {
+    const gratte = Math.sin(temps * 22);
+    if (!this.limbs || this.getCarried().length > 0) {
+      return;
+    }
+    this.limbs.rightArm.rotation.z = -2.9;
+    this.limbs.rightArm.rotation.y = -0.55;
+    this.limbs.rightArm.rotation.x = 0.25 + gratte * 0.28;
+    this.limbs.leftArm.rotation.z = -0.2;
+    this.limbs.leftLeg.rotation.z = 0.04;
+    this.limbs.rightLeg.rotation.z = -0.04;
+  }
+
+  /** Le pied droit se lève et frotte l'arrière du mollet gauche. */
+  private poserGratteMollet(temps: number): void {
+    const gratte = Math.sin(temps * 16);
+    if (!this.limbs || this.getCarried().length > 0) {
+      return;
+    }
+    this.limbs.leftLeg.rotation.set(0, 0, 0.06);
+    this.limbs.rightLeg.rotation.z = 1.25 + gratte * 0.16;
+    this.limbs.rightLeg.rotation.x = 0.7;
+    this.limbs.rightLeg.rotation.y = 0.35;
+    this.limbs.leftArm.rotation.z = -0.35;
+    this.limbs.rightArm.rotation.z = 0.2;
+  }
+
+  /** File d'attente : le poids passe d'un pied à l'autre, les bras restent bas. */
+  private poserAttente(temps: number): void {
+    const poids = Math.sin(temps * Math.PI * 2 / 3.4);
+    const regard = Math.sin(temps * Math.PI * 2 / 6.8);
+    if (this.limbs && this.getCarried().length === 0) {
+      this.limbs.leftLeg.rotation.z = poids * 0.05;
+      this.limbs.rightLeg.rotation.z = -poids * 0.04;
+      this.limbs.leftArm.rotation.z = -0.12 + regard * 0.06;
+      this.limbs.rightArm.rotation.z = -0.28;
+      this.limbs.rightArm.rotation.x = 0.12;
+    }
   }
 
   private poserRepos(temps: number): void {
@@ -600,11 +664,8 @@ class FigureParts {
   ) {}
 
   paint(suffix: string, color: string, specular: number): StandardMaterial {
-    const surface = new StandardMaterial(`${this.id}-${suffix}`, this.scene);
-    surface.diffuseColor = Color3.FromHexString(color);
-    surface.specularColor = new Color3(specular, specular, specular);
-    this.surfaces.push(surface);
-    return surface;
+    void specular;
+    return sharedMaterial(this.scene, color, materialHint(suffix));
   }
 
   pivot(name: string, x: number, y: number, z: number): TransformNode {
@@ -632,8 +693,8 @@ class FigureParts {
     return mesh;
   }
 
-  sphere(name: string, diameter: number, x: number, y: number, z: number, surface: StandardMaterial): Mesh {
-    const mesh = MeshBuilder.CreateSphere(`${this.id}-${name}`, { diameter, segments: 12 }, this.scene);
+  sphere(name: string, diameter: number, x: number, y: number, z: number, surface: StandardMaterial, segments = 4): Mesh {
+    const mesh = MeshBuilder.CreateSphere(`${this.id}-${name}`, { diameter, segments: Math.min(4, segments) }, this.scene);
     mesh.parent = this.parent;
     mesh.position.set(x, y, z);
     mesh.material = surface;
@@ -644,7 +705,7 @@ class FigureParts {
 function addHair(parts: FigureParts, style: AgentHair, hair: StandardMaterial): void {
   switch (style) {
     case 'court': {
-      const cap = parts.sphere('hair-cap', 0.27, 0.02, 1.76, 0, hair);
+      const cap = parts.sphere('hair-cap', 0.27, 0.02, 1.76, 0, hair, 3);
       cap.scaling.y = 0.45;
       break;
     }
@@ -654,18 +715,18 @@ function addHair(parts: FigureParts, style: AgentHair, hair: StandardMaterial): 
       parts.box('hair-right', 0.08, 0.32, 0.06, 0.02, 1.5, -0.13, hair);
       break;
     case 'chignon': {
-      const cap = parts.sphere('hair-cap', 0.26, 0.02, 1.76, 0, hair);
+      const cap = parts.sphere('hair-cap', 0.26, 0.02, 1.76, 0, hair, 3);
       cap.scaling.y = 0.42;
-      parts.sphere('hair-bun', 0.12, 0.1, 1.8, 0, hair);
+      parts.sphere('hair-bun', 0.12, 0.1, 1.8, 0, hair, 2);
       break;
     }
     case 'boucles':
-      parts.sphere('curl-top', 0.1, 0, 1.78, 0, hair);
-      parts.sphere('curl-front-left', 0.09, -0.06, 1.74, 0.09, hair);
-      parts.sphere('curl-front-right', 0.09, -0.06, 1.74, -0.09, hair);
-      parts.sphere('curl-back-left', 0.09, 0.08, 1.72, 0.08, hair);
-      parts.sphere('curl-back-right', 0.09, 0.08, 1.72, -0.08, hair);
-      parts.sphere('curl-back', 0.09, 0.1, 1.7, 0, hair);
+      parts.sphere('curl-top', 0.1, 0, 1.78, 0, hair, 2);
+      parts.sphere('curl-front-left', 0.09, -0.06, 1.74, 0.09, hair, 2);
+      parts.sphere('curl-front-right', 0.09, -0.06, 1.74, -0.09, hair, 2);
+      parts.sphere('curl-back-left', 0.09, 0.08, 1.72, 0.08, hair, 2);
+      parts.sphere('curl-back-right', 0.09, 0.08, 1.72, -0.08, hair, 2);
+      parts.sphere('curl-back', 0.09, 0.1, 1.7, 0, hair, 2);
       break;
     case 'chauve':
       break;

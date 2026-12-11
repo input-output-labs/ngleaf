@@ -1,4 +1,4 @@
-import { Vector3 } from '@babylonjs/core/Maths/math.vector';
+import { Matrix, Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import { Node } from '@babylonjs/core/node';
@@ -7,15 +7,20 @@ import { AnimationClip, AvailableAnimation, ExecutionAnimation, AnimationRequest
 import { Behaviour, BehaviourSummary, BehaviourEngine, Profile } from './behaviour';
 import { EntityCommand, CommandExecution, startMovement, advanceMovement, checkMovement } from './movement-command';
 import { ExecutionOrchestration, Orchestration, checkOrchestration } from './orchestration';
+import { batchIdenticalMeshes, syncThinFollowers, ThinFollower } from './batch-thin';
+import { detailDistance, meshExtent } from './detail-lod';
+import { adoptPooledMeshes, releasePooled } from './shared-thin';
 import { trackEntity, untrackEntity } from './solid-map';
 import { Vec3 } from './vec3';
 
 /** How an entity picks up an object, and how that object travels when it is handed over. */
 export type HandoffStyle = 'arms' | 'bed' | 'forks' | 'lift' | 'sling' | 'roof' | 'cabin' | 'hop';
 
-/** Free data kept on an entity. The engine does not read it. */
+/** Free data kept on an entity. The engine does not read `metadata`. */
 export interface EntityMetadataOptions {
   metadata?: any;
+  /** A click selects this entity only when this is true. Omitted means not selectable. */
+  selectable?: boolean;
 }
 
 export abstract class AbstractEntity {
@@ -31,7 +36,7 @@ export abstract class AbstractEntity {
   private highlighted = false;
   private hoverLabel: string | null = null;
   private hoverLabelEnabled = true;
-  private selectable = true;
+  private selectable = false;
   private holder: AbstractEntity | null = null;
   private readonly carried: AbstractEntity[] = [];
   private readonly toGrab: AbstractEntity[] = [];
@@ -45,12 +50,17 @@ export abstract class AbstractEntity {
   private orchestration: ExecutionOrchestration | null = null;
   private lecture: { execution: ExecutionAnimation; clip: AnimationClip; temps: number } | null = null;
   private readonly behaviours = new BehaviourEngine();
+  private readonly details: { mesh: AbstractMesh; distance: number; shown: boolean }[] = [];
+  private detailsReady = false;
+  private followers: ThinFollower[] = [];
+  private silhouette: { minX: number; maxX: number; minY: number; maxY: number; minZ: number; maxZ: number } | null = null;
 
   protected constructor(source?: string | (EntityMetadataOptions & { id?: string })) {
     const id = typeof source === 'string' ? source : source?.id;
     this.id = id?.trim() ? id.trim() : createEntityId();
     if (source && typeof source === 'object') {
       this.metadata = source.metadata;
+      this.selectable = source.selectable === true;
     }
   }
 
@@ -98,7 +108,8 @@ export abstract class AbstractEntity {
     this.dropCarried();
     this.toGrab.length = 0;
     this.unlink();
-    this.node?.dispose(false, true);
+    this.forgetDetails();
+    this.node?.dispose(false, false);
     this.node = null;
     this.onDetached();
     this.scene = null;
@@ -183,6 +194,95 @@ export abstract class AbstractEntity {
 
   get isVisible(): boolean {
     return this.visible;
+  }
+
+  /**
+   * Hides small parts when the camera is far, and shows them again up close.
+   * The viewer calls this every frame.
+   */
+  updateDetailLod(camera: Vector3): void {
+    if (!this.node || !this.visible) {
+      return;
+    }
+    if (!this.detailsReady || this.details.some((detail) => detail.mesh.isDisposed())) {
+      this.collectDetails();
+    }
+    for (const detail of this.details) {
+      const distance = Vector3.Distance(camera, detail.mesh.getAbsolutePosition());
+      const show = detail.shown ? distance < detail.distance * 1.18 : distance < detail.distance;
+      if (show === detail.shown) {
+        continue;
+      }
+      detail.shown = show;
+      detail.mesh.setEnabled(show);
+    }
+    syncThinFollowers(this.node, this.followers);
+  }
+
+  /**
+   * Oublie les thin instances de cette entité. À appeler avant de reconstruire ses meshes.
+   */
+  protected forgetDetails(): void {
+    releasePooled(this.scene, this.id);
+    this.followers = [];
+    this.details.length = 0;
+    this.detailsReady = false;
+    this.silhouette = null;
+  }
+
+  private collectDetails(): void {
+    this.details.length = 0;
+    this.detailsReady = true;
+    this.followers = [];
+    if (this.node) {
+      const skip = (node: Node): boolean => isHeldNode(node, this.id);
+      this.captureSilhouette(skip);
+      const meshes = this.ownMeshes();
+      let largest = 0;
+      for (const mesh of meshes) {
+        largest = Math.max(largest, meshExtent(mesh).max);
+      }
+      adoptPooledMeshes(this.id, this.node, skip, largest);
+      this.followers = batchIdenticalMeshes(this.node, skip);
+    }
+    const meshes = this.ownMeshes();
+    let largest = 0;
+    const extents = meshes.map((mesh) => {
+      const extent = meshExtent(mesh);
+      largest = Math.max(largest, extent.max);
+      return extent;
+    });
+    const prefix = `${this.id}-`;
+    for (let index = 0; index < meshes.length; index += 1) {
+      const mesh = meshes[index];
+      const part = mesh.name === this.id ? '' : mesh.name.startsWith(prefix) ? mesh.name.slice(prefix.length) : mesh.name;
+      const distance = detailDistance(part, extents[index], largest);
+      if (distance === null) {
+        continue;
+      }
+      this.details.push({ mesh, distance, shown: mesh.isEnabled() });
+    }
+  }
+
+  private ownMeshes(): AbstractMesh[] {
+    const node = this.node;
+    if (!node) {
+      return [];
+    }
+    const meshes: AbstractMesh[] = [];
+    const visit = (current: Node): void => {
+      for (const child of current.getChildren()) {
+        if (isHeldNode(child, this.id)) {
+          continue;
+        }
+        if (child instanceof AbstractMesh) {
+          meshes.push(child);
+        }
+        visit(child);
+      }
+    };
+    visit(node);
+    return meshes;
   }
 
   isSelectable(): boolean {
@@ -620,6 +720,7 @@ export abstract class AbstractEntity {
    * Garde les objects saisis pendant une reconstruction, then les rattache à la pièce porteuse.
    */
   protected holdCarriedDuringRebuild(rebuild: () => void): void {
+    this.forgetDetails();
     const root = this.node;
     for (const item of this.carried) {
       if (item.node && root && item.node.parent !== root) {
@@ -789,7 +890,78 @@ export abstract class AbstractEntity {
     node.metadata = { ...metadata, entityId: this.id };
   }
 
+  private captureSilhouette(skip: (node: Node) => boolean): void {
+    const node = this.node;
+    if (!node) {
+      this.silhouette = null;
+      return;
+    }
+    node.computeWorldMatrix(true);
+    const inverse = Matrix.Invert(node.getWorldMatrix());
+    const meshes = this.ownMeshes().filter((mesh) => !skip(mesh));
+    if (meshes.length === 0) {
+      this.silhouette = null;
+      return;
+    }
+    let minX = Number.POSITIVE_INFINITY;
+    let minY = Number.POSITIVE_INFINITY;
+    let minZ = Number.POSITIVE_INFINITY;
+    let maxX = Number.NEGATIVE_INFINITY;
+    let maxY = Number.NEGATIVE_INFINITY;
+    let maxZ = Number.NEGATIVE_INFINITY;
+    const point = new Vector3();
+    for (const mesh of meshes) {
+      mesh.computeWorldMatrix(true);
+      for (const corner of mesh.getBoundingInfo().boundingBox.vectorsWorld) {
+        Vector3.TransformCoordinatesToRef(corner, inverse, point);
+        minX = Math.min(minX, point.x);
+        minY = Math.min(minY, point.y);
+        minZ = Math.min(minZ, point.z);
+        maxX = Math.max(maxX, point.x);
+        maxY = Math.max(maxY, point.y);
+        maxZ = Math.max(maxZ, point.z);
+      }
+    }
+    this.silhouette = minX <= maxX ? { minX, maxX, minY, maxY, minZ, maxZ } : null;
+  }
+
+  private worldBoxFromSilhouette(): { minX: number; maxX: number; minY: number; maxY: number; minZ: number; maxZ: number } | null {
+    const box = this.silhouette;
+    const node = this.node;
+    if (!box || !node) {
+      return null;
+    }
+    node.computeWorldMatrix(true);
+    const world = node.getWorldMatrix();
+    let minX = Number.POSITIVE_INFINITY;
+    let minY = Number.POSITIVE_INFINITY;
+    let minZ = Number.POSITIVE_INFINITY;
+    let maxX = Number.NEGATIVE_INFINITY;
+    let maxY = Number.NEGATIVE_INFINITY;
+    let maxZ = Number.NEGATIVE_INFINITY;
+    const point = new Vector3();
+    for (const x of [box.minX, box.maxX]) {
+      for (const y of [box.minY, box.maxY]) {
+        for (const z of [box.minZ, box.maxZ]) {
+          point.set(x, y, z);
+          Vector3.TransformCoordinatesToRef(point, world, point);
+          minX = Math.min(minX, point.x);
+          minY = Math.min(minY, point.y);
+          minZ = Math.min(minZ, point.z);
+          maxX = Math.max(maxX, point.x);
+          maxY = Math.max(maxY, point.y);
+          maxZ = Math.max(maxZ, point.z);
+        }
+      }
+    }
+    return { minX, maxX, minY, maxY, minZ, maxZ };
+  }
+
   private measureBounds(): { minX: number; maxX: number; minY: number; maxY: number; minZ: number; maxZ: number } | null {
+    const placed = this.worldBoxFromSilhouette();
+    if (placed) {
+      return placed;
+    }
     if (!this.node) {
       return null;
     }
@@ -1043,6 +1215,12 @@ export abstract class AbstractEntity {
 
   /** Width and height of this entity's own meshes, in metres. Carried objects are ignored. */
   localSize(): { width: number; height: number } {
+    if (this.silhouette) {
+      return {
+        width: Math.max(0.05, this.silhouette.maxX - this.silhouette.minX),
+        height: Math.max(0.05, this.silhouette.maxY - this.silhouette.minY),
+      };
+    }
     const node = this.node;
     if (!node) {
       return { width: 0.6, height: 0.5 };
@@ -1077,6 +1255,12 @@ export abstract class AbstractEntity {
   }
 
   private localFootprint(): { minY: number; height: number } {
+    if (this.silhouette) {
+      return {
+        minY: this.silhouette.minY,
+        height: Math.max(0.05, this.silhouette.maxY - this.silhouette.minY),
+      };
+    }
     const node = this.node;
     if (!node) {
       return { minY: 0, height: 1 };
