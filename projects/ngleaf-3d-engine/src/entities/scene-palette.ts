@@ -1,3 +1,4 @@
+import { Constants } from '@babylonjs/core/Engines/constants';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { Material } from '@babylonjs/core/Materials/material';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
@@ -7,8 +8,10 @@ import { VertexBuffer } from '@babylonjs/core/Meshes/buffer';
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { Scene } from '@babylonjs/core/scene';
+import { attachGroundMacro, copyGroundMacro } from './ground-macro';
 import { GROUND_MATERIALS, groundMaterial } from './ground-material';
 import { paintGround } from './ground-texture';
+import { heightmapSurface } from './heightmap';
 
 export type MaterialHint = 'vitre' | 'eau' | 'eclat';
 
@@ -64,6 +67,9 @@ interface Palette {
   sol: StandardMaterial;
   /** One depth-biased copy of the ground atlas per `zIndex`. */
   groundLayers: Map<number, StandardMaterial>;
+  /** Patterns whose tile wraps, so repetition can be hidden. Keyed by pattern name. */
+  repeats: Map<string, StandardMaterial>;
+  repeatLayers: Map<string, Map<number, StandardMaterial>>;
   ink: StandardMaterial;
   inkTexture: DynamicTexture;
   inkUsed: boolean[];
@@ -98,11 +104,46 @@ export function sharedMaterial(scene: Scene, color: string, hint?: MaterialHint)
 
 export function bindGround(mesh: Mesh, patternIndex: number, repeatU: number, repeatV: number, layer = 0): void {
   const palette = paletteOf(mesh.getScene());
-  mesh.material = groundLayer(palette, layer);
+  const pattern = repeatPattern(patternIndex);
+  mesh.material = pattern ? repeatLayer(palette, pattern, layer) : groundLayer(palette, layer);
   const metadata = (mesh.metadata ?? {}) as { map?: boolean };
   metadata.map = true;
   mesh.metadata = metadata;
-  writeGroundTiles(mesh, Math.max(repeatU, 0.25), Math.max(repeatV, 0.25), solCell(patternIndex));
+  writeGroundTiles(mesh, Math.max(repeatU, 0.25), Math.max(repeatV, 0.25), solCell(patternIndex), pattern !== null);
+}
+
+/** Same atlas as a flat ground. The relief is in the vertices, so each distinct heightmap keeps its own mesh. */
+export function bindGroundRelief(
+  mesh: Mesh,
+  patternIndex: number,
+  repeatU: number,
+  repeatV: number,
+  columns: number,
+  rows: number,
+  heights: ArrayLike<number>,
+  layer = 0,
+): void {
+  const palette = paletteOf(mesh.getScene());
+  const pattern = repeatPattern(patternIndex);
+  mesh.material = pattern ? repeatLayer(palette, pattern, layer) : groundLayer(palette, layer);
+  const metadata = (mesh.metadata ?? {}) as { map?: boolean };
+  metadata.map = true;
+  mesh.metadata = metadata;
+  const surface = heightmapSurface(
+    columns,
+    rows,
+    heights,
+    Math.max(repeatU, 0.25),
+    Math.max(repeatV, 0.25),
+    solCell(patternIndex),
+    pattern !== null,
+  );
+  const data = new VertexData();
+  data.positions = surface.positions;
+  data.indices = surface.indices;
+  data.normals = surface.normals;
+  data.uvs = surface.uvs;
+  data.applyToMesh(mesh, true);
 }
 
 /**
@@ -123,14 +164,51 @@ function groundLayer(palette: Palette, layer: number): StandardMaterial {
   return material;
 }
 
-function shareGround(source: StandardMaterial, index: number): StandardMaterial {
-  const material = new StandardMaterial(`sol-${index}`, source.getScene());
+function shareGround(source: StandardMaterial, index: number, name = `sol-${index}`): StandardMaterial {
+  const material = new StandardMaterial(name, source.getScene());
   material.diffuseTexture = source.diffuseTexture;
   material.diffuseColor = source.diffuseColor.clone();
   material.specularColor = source.specularColor.clone();
   material.specularPower = source.specularPower;
   material.emissiveColor = source.emissiveColor.clone();
   material.backFaceCulling = source.backFaceCulling;
+  material.textureRepetitionMode = source.textureRepetitionMode;
+  return material;
+}
+
+/**
+ * These patterns are a wrapping tile, not a cell of the atlas. Stochastic sampling
+ * hides the grid up close. A macro shade replaces the tile once it is only a few pixels.
+ */
+const REPEAT_PATTERNS = new Set(['grass', 'sand', 'asphalt', 'gravel', 'water']);
+
+function repeatPattern(patternIndex: number): string | null {
+  const pattern = GROUND_MATERIALS[patternIndex]?.pattern;
+  return pattern && REPEAT_PATTERNS.has(pattern) ? pattern : null;
+}
+
+function repeatLayer(palette: Palette, pattern: string, layer: number): StandardMaterial {
+  const index = Number.isFinite(layer) ? layer : 0;
+  let layers = palette.repeatLayers.get(pattern);
+  if (!layers) {
+    layers = new Map();
+    palette.repeatLayers.set(pattern, layers);
+  }
+  const existing = layers.get(index);
+  if (existing) {
+    return existing;
+  }
+  const source = palette.repeats.get(pattern);
+  if (!source) {
+    throw new Error(`Missing repeating ground "${pattern}".`);
+  }
+  const material = index === 0 ? source : shareGround(source, index, `sol-${pattern}-${index}`);
+  material.zOffsetUnits = -index * 4;
+  material.textureRepetitionMode = Constants.TEXTURE_REPETITION_NOISE_BLEND;
+  if (index !== 0) {
+    copyGroundMacro(source, material);
+  }
+  layers.set(index, material);
   return material;
 }
 
@@ -188,6 +266,10 @@ function paletteOf(scene: Scene): Palette {
     materials.set(entry.id, createSwatch(scene, entry));
   }
   const sol = createSol(scene);
+  const repeats = new Map<string, StandardMaterial>();
+  for (const pattern of REPEAT_PATTERNS) {
+    repeats.set(pattern, createRepeat(scene, pattern));
+  }
   const inkTexture = createInkAtlas(scene);
   const ink = new StandardMaterial('encre', scene);
   ink.diffuseTexture = inkTexture;
@@ -200,6 +282,8 @@ function paletteOf(scene: Scene): Palette {
     materials,
     sol,
     groundLayers: new Map(),
+    repeats,
+    repeatLayers: new Map(),
     ink,
     inkTexture,
     inkUsed: new Array(INK_COLUMNS * INK_ROWS).fill(false),
@@ -254,6 +338,53 @@ function createSol(scene: Scene): StandardMaterial {
   return material;
 }
 
+function createRepeat(scene: Scene, pattern: string): StandardMaterial {
+  const entry = GROUND_MATERIALS.find((item) => item.pattern === pattern);
+  if (!entry) {
+    throw new Error(`Missing ground pattern "${pattern}".`);
+  }
+  const texture = new DynamicTexture(
+    `sol-${pattern}`,
+    { width: SOL_CELL, height: SOL_CELL },
+    scene,
+    true,
+    Texture.TRILINEAR_SAMPLINGMODE,
+    undefined,
+    true,
+  );
+  texture.wrapU = Texture.WRAP_ADDRESSMODE;
+  texture.wrapV = Texture.WRAP_ADDRESSMODE;
+  texture.anisotropicFilteringLevel = 8;
+  const ctx = texture.getContext() as CanvasRenderingContext2D;
+  paintGround(ctx as Parameters<typeof paintGround>[0], entry);
+  const average = averageColor(ctx);
+  texture.update();
+  const material = new StandardMaterial(`sol-${pattern}`, scene);
+  material.diffuseTexture = texture;
+  material.diffuseColor = Color3.White();
+  material.specularColor = new Color3(entry.specular, entry.specular, entry.specular);
+  material.specularPower = entry.specular > 0.2 ? 32 : 64;
+  material.backFaceCulling = true;
+  material.textureRepetitionMode = Constants.TEXTURE_REPETITION_NOISE_BLEND;
+  attachGroundMacro(material, average);
+  return material;
+}
+
+function averageColor(ctx: CanvasRenderingContext2D): Color3 {
+  const image = ctx.getImageData(0, 0, ctx.canvas.width, ctx.canvas.height);
+  const pixels = image.data;
+  let red = 0;
+  let green = 0;
+  let blue = 0;
+  const count = pixels.length / 4;
+  for (let index = 0; index < pixels.length; index += 4) {
+    red += pixels[index];
+    green += pixels[index + 1];
+    blue += pixels[index + 2];
+  }
+  return new Color3(red / count / 255, green / count / 255, blue / count / 255);
+}
+
 function createInkAtlas(scene: Scene): DynamicTexture {
   const texture = new DynamicTexture('encre-atlas', {
     width: INK_COLUMNS * INK_CELL,
@@ -278,7 +409,13 @@ function solCell(patternIndex: number): { u0: number; v0: number; u1: number; v1
   };
 }
 
-function writeGroundTiles(mesh: Mesh, repeatU: number, repeatV: number, cell: { u0: number; v0: number; u1: number; v1: number }): void {
+function writeGroundTiles(
+  mesh: Mesh,
+  repeatU: number,
+  repeatV: number,
+  cell: { u0: number; v0: number; u1: number; v1: number },
+  repeating = false,
+): void {
   const across = Math.max(1, Math.round(repeatU));
   const depth = Math.max(1, Math.round(repeatV));
   const positions: number[] = [];
@@ -294,7 +431,11 @@ function writeGroundTiles(mesh: Mesh, repeatU: number, repeatV: number, cell: { 
       const z1 = z0 + stepZ;
       const base = positions.length / 3;
       positions.push(x0, 0, z0, x1, 0, z0, x1, 0, z1, x0, 0, z1);
-      uvs.push(cell.u0, cell.v0, cell.u1, cell.v0, cell.u1, cell.v1, cell.u0, cell.v1);
+      if (repeating) {
+        uvs.push(x, z, x + 1, z, x + 1, z + 1, x, z + 1);
+      } else {
+        uvs.push(cell.u0, cell.v0, cell.u1, cell.v0, cell.u1, cell.v1, cell.u0, cell.v1);
+      }
       indices.push(base, base + 1, base + 2, base, base + 2, base + 3);
     }
   }

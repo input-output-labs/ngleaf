@@ -1,6 +1,7 @@
 import { BuildingMaterialId } from './building-material';
 import type { BuildingKind, BuildingOpening, RoofKind } from './building-entity';
 import { GroundMaterialId } from './ground-material';
+import type { GroundHeightmap } from './heightmap';
 import type { AgentCorpulence, AgentHair, AgentHairColor, AgentOutfit, AgentSkin } from './agent-entity';
 import type { BirdKind } from './bird-entity';
 import type { Behaviour } from './behaviour';
@@ -69,6 +70,8 @@ export interface GroundEntityDefinition {
   width?: number;
   depth?: number;
   material?: GroundMaterialId;
+  /** Relief en mètres. Sans heightmap, le sol est plat. */
+  heightmap?: GroundHeightmap;
   /** Plus grand = dessiné au-dessus. Les plans coplanaires ne clignotent pas. */
   zIndex?: number;
   position?: Vec3;
@@ -208,6 +211,8 @@ export interface VegetationEntityDefinition {
   id?: string;
   name?: string;
   kind?: VegetationKind;
+  /** Échelle d'un arbre, de 0,3 à 3. 1 est la silhouette d'origine. */
+  size?: number;
   position?: Vec3;
   rotation?: Vec3;
 }

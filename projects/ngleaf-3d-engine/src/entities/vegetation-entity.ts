@@ -36,21 +36,27 @@ export interface VegetationEntityOptions extends EntityMetadataOptions {
   id?: string;
   name?: string;
   kind?: VegetationKind;
+  /** Échelle d'un arbre. 1 est la silhouette d'origine. Jouée sur la hauteur et l'envergure. */
+  size?: number;
   position?: Vec3;
   rotation?: Vec3;
 }
 
 const DEFAULT_KIND: VegetationKind = 'arbre';
+export const TREE_SIZE_MIN = 0.3;
+export const TREE_SIZE_MAX = 3;
 
 export class VegetationEntity extends AbstractEntity {
   private name: string;
   private kind: VegetationKind;
+  private size: number;
   private root: TransformNode | null = null;
   private surfaces: StandardMaterial[] = [];
 
   constructor(options: VegetationEntityOptions = {}) {
     super(options);
     this.kind = resolveKind(options.kind);
+    this.size = resolveSize(options.size);
     this.name = options.name?.trim() || kindLabel(this.kind);
     if (options.position) {
       this.setPosition(options.position.x, options.position.y, options.position.z);
@@ -82,8 +88,24 @@ export class VegetationEntity extends AbstractEntity {
     return this;
   }
 
+  getSize(): number {
+    return this.size;
+  }
+
+  /** Échelle la hauteur et l'envergure d'un arbre. Les autres plantes restent à leur taille. */
+  setSize(size: number): this {
+    const next = resolveSize(size);
+    if (next === this.size) {
+      return this;
+    }
+    this.size = next;
+    this.applySize();
+    return this;
+  }
+
   protected createNode(scene: Scene): TransformNode {
     this.root = new TransformNode(this.id, scene);
+    this.applySize();
     this.spawnBody(scene, true);
     return this.root;
   }
@@ -175,9 +197,18 @@ export class VegetationEntity extends AbstractEntity {
     }
     this.surfaces = [];
     this.spawnBody(scene, true);
+    this.applySize();
     if (this.isHighlighted) {
       this.applyHighlight(this.root, true);
     }
+  }
+
+  private applySize(): void {
+    if (!this.root) {
+      return;
+    }
+    const scale = isTree(this.kind) ? this.size : 1;
+    this.root.scaling.set(scale, scale, scale);
   }
 
   private build(scene: Scene, outline = false): void {
@@ -563,4 +594,11 @@ function resolveKind(value: VegetationKind | undefined): VegetationKind {
     throw new Error(`Unknown vegetation kind "${kind}".`);
   }
   return kind;
+}
+
+function resolveSize(value: number | undefined): number {
+  if (value === undefined || !Number.isFinite(value)) {
+    return 1;
+  }
+  return Math.min(TREE_SIZE_MAX, Math.max(TREE_SIZE_MIN, value));
 }

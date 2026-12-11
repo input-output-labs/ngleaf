@@ -597,6 +597,10 @@
             <option *ngFor="let kind of vegetationKinds" [value]="kind.id" [selected]="kind.id === plant.getKind()">{{ kind.label }}</option>
           </select>
         </dd>
+        <dt *ngIf="isTreeKind(plant.getKind())">Size</dt>
+        <dd *ngIf="isTreeKind(plant.getKind())">
+          <input type="number" min="0.3" max="3" step="0.1" [value]="plant.getSize()" (change)="setVegetationSize(plant, $event)" aria-label="Tree size">
+        </dd>
       </dl>
       <dl *ngIf="asBird(entity) as bird">
         <dt>Name</dt>

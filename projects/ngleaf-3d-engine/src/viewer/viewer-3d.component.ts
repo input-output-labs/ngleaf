@@ -471,7 +471,8 @@ export class Viewer3dComponent implements AfterViewInit, OnDestroy {
     if (!pick.hit || !pick.pickedPoint || !onMap) {
       return null;
     }
-    return { x: pick.pickedPoint.x, y: 0, z: pick.pickedPoint.z };
+    const relief = (pick.pickedMesh?.metadata as { relief?: boolean } | null)?.relief === true;
+    return { x: pick.pickedPoint.x, y: relief ? pick.pickedPoint.y : 0, z: pick.pickedPoint.z };
   }
 
   private mountGizmo(): void {
@@ -576,7 +577,7 @@ export class Viewer3dComponent implements AfterViewInit, OnDestroy {
     return undefined;
   }
 
-  /** `zoom` cache le toit de près, `toit` le cache toujours, `coupe` cache aussi le mur face à la caméra. */
+  /** `zoom` cache le toit de près, `toit` le cache toujours, `coupe` cache aussi le mur face à la caméra. Une salle en `coupe` ne garde que les 25 cm au sol de chaque mur. */
   setVision(mode: VisionBatiment): void {
     if (mode !== 'zoom' && mode !== 'toit' && mode !== 'coupe') {
       return;

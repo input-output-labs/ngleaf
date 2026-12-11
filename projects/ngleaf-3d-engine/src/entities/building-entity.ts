@@ -354,6 +354,7 @@ export class BuildingEntity extends AbstractEntity {
    * Découpe le bâtiment selon le mode de vision.
    * `zoom` cache le toit, et le mur devant la caméra, seulement de près.
    * `toit` cache le toit en permanence. `coupe` cache le mur le plus face à la caméra.
+   * Pour une salle, `coupe` garde les 25 cm au sol de chaque mur et cache le reste.
    */
   revealInterior(cameraWorld: Vector3, mode: VisionBatiment = 'zoom'): void {
     if (!this.root) {
@@ -375,11 +376,17 @@ export class BuildingEntity extends AbstractEntity {
     const openRoof = mode === 'toit' || mode === 'coupe' || this.interiorOpen;
     const margin = 0.6;
     const near = mode === 'zoom' && this.interiorOpen;
+    const roomCut = mode === 'coupe' && this.kind === 'salle';
     let hideFront = false;
     let hideBack = false;
     let hideRight = false;
     let hideLeft = false;
-    if (mode === 'coupe') {
+    if (roomCut) {
+      hideFront = true;
+      hideBack = true;
+      hideRight = true;
+      hideLeft = true;
+    } else if (mode === 'coupe') {
       if (Math.abs(local.x) > Math.abs(local.z)) {
         hideRight = local.x >= 0;
         hideLeft = local.x < 0;
@@ -393,26 +400,48 @@ export class BuildingEntity extends AbstractEntity {
       hideRight = local.x > this.width / 2 - margin;
       hideLeft = local.x < -this.width / 2 + margin;
     }
+    const hiddenSide = (part: string): boolean | null => {
+      if (part === 'front') {
+        return hideFront;
+      }
+      if (part === 'back') {
+        return hideBack;
+      }
+      if (part === 'right') {
+        return hideRight;
+      }
+      if (part === 'left') {
+        return hideLeft;
+      }
+      return null;
+    };
     for (const mesh of this.root.getChildMeshes()) {
       const part = (mesh.metadata as { cutaway?: string } | null)?.cutaway;
       if (part === 'roof') {
         mesh.isVisible = !openRoof;
-      } else if (part === 'front') {
-        mesh.isVisible = !hideFront;
-      } else if (part === 'back') {
-        mesh.isVisible = !hideBack;
-      } else if (part === 'right') {
-        mesh.isVisible = !hideRight;
-      } else if (part === 'left') {
-        mesh.isVisible = !hideLeft;
+        continue;
       }
+      if (!part) {
+        continue;
+      }
+      const base = part.endsWith('-base');
+      const hidden = hiddenSide(base ? part.slice(0, -5) : part);
+      if (hidden === null) {
+        continue;
+      }
+      mesh.isVisible = base ? !hidden || roomCut : !hidden;
     }
     const scene = this.root.getScene();
+    const hideBase = (hidden: boolean): boolean => hidden && !roomCut;
     setPooledPartHidden(scene, this.id, 'roof', openRoof);
     setPooledPartHidden(scene, this.id, 'front', hideFront);
     setPooledPartHidden(scene, this.id, 'back', hideBack);
     setPooledPartHidden(scene, this.id, 'right', hideRight);
     setPooledPartHidden(scene, this.id, 'left', hideLeft);
+    setPooledPartHidden(scene, this.id, 'front-base', hideBase(hideFront));
+    setPooledPartHidden(scene, this.id, 'back-base', hideBase(hideBack));
+    setPooledPartHidden(scene, this.id, 'right-base', hideBase(hideRight));
+    setPooledPartHidden(scene, this.id, 'left-base', hideBase(hideLeft));
   }
 
   protected createNode(scene: Scene): TransformNode {
@@ -683,6 +712,8 @@ function doorGaps(openings: BuildingOpening[], wall: BuildingWall): [number, num
 
 const ROOM_PASSAGE = 2.2;
 const ROOM_WALL = 0.12;
+/** Hauteur gardée au sol quand une salle est en coupe. */
+const ROOM_FOUNDATION = 0.25;
 
 /** Salle ouverte : un sol et quatre murs. Chaque porte est un passage. */
 function buildRoom(
@@ -722,18 +753,36 @@ function paintRoomWall(
   const holes = openings
     .filter((opening) => opening.type === 'door' && opening.wall === wall)
     .map((opening) => ({ along: opening.along, width: opening.width }));
+  const upper = height - ROOM_FOUNDATION;
   roomPieces(span, holes).forEach((piece, index) => {
-    const mesh = scaledBox(
+    placeRoomBand(
+      parent,
       `${name}-${index}`,
-      horizontal ? piece.length : ROOM_WALL,
-      height,
-      horizontal ? ROOM_WALL : piece.length,
+      piece,
+      upper,
+      ROOM_FOUNDATION + upper / 2,
+      horizontal,
+      sign,
+      face,
       scene,
+      material,
+      wall,
+      false,
     );
-    mesh.parent = parent;
-    mesh.material = material;
-    mesh.position.set(horizontal ? piece.center : sign * face, height / 2, horizontal ? sign * face : piece.center);
-    markCutaway(mesh, wall);
+    placeRoomBand(
+      parent,
+      `${name}-base-${index}`,
+      piece,
+      ROOM_FOUNDATION,
+      ROOM_FOUNDATION / 2,
+      horizontal,
+      sign,
+      face,
+      scene,
+      material,
+      wall,
+      true,
+    );
   });
   holes.forEach((hole, index) => {
     const lintel = height - ROOM_PASSAGE;
@@ -752,6 +801,36 @@ function paintRoomWall(
     mesh.position.set(horizontal ? hole.along : sign * face, ROOM_PASSAGE + lintel / 2, horizontal ? sign * face : hole.along);
     markCutaway(mesh, wall);
   });
+}
+
+function placeRoomBand(
+  parent: TransformNode,
+  name: string,
+  piece: { center: number; length: number },
+  band: number,
+  y: number,
+  horizontal: boolean,
+  sign: number,
+  face: number,
+  scene: Scene,
+  material: StandardMaterial,
+  wall: BuildingWall,
+  base: boolean,
+): void {
+  if (band < 0.02) {
+    return;
+  }
+  const mesh = scaledBox(
+    name,
+    horizontal ? piece.length : ROOM_WALL,
+    band,
+    horizontal ? ROOM_WALL : piece.length,
+    scene,
+  );
+  mesh.parent = parent;
+  mesh.material = material;
+  mesh.position.set(horizontal ? piece.center : sign * face, y, horizontal ? sign * face : piece.center);
+  markCutaway(mesh, wall, base);
 }
 
 function roomPieces(span: number, holes: { along: number; width: number }[]): { center: number; length: number }[] {
@@ -955,8 +1034,8 @@ function roundTenth(value: number): number {
   return Math.round(value * 10) / 10;
 }
 
-function markCutaway(mesh: Mesh, part: 'roof' | BuildingWall): void {
-  mesh.metadata = { cutaway: part };
+function markCutaway(mesh: Mesh, part: 'roof' | BuildingWall, base = false): void {
+  mesh.metadata = { cutaway: base ? `${part}-base` : part };
 }
 
 /** A unit box. The size lives on `scaling`, so every copy can share one thin instance. */

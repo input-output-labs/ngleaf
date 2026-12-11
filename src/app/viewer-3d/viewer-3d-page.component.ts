@@ -51,6 +51,7 @@ import {
   ScreenEntity,
   VEGETATION_KINDS,
   VegetationEntity,
+  isTree,
   BIRD_KINDS,
   BirdEntity,
   VehicleEntity,
@@ -1189,6 +1190,21 @@ export class Viewer3dPageComponent implements AfterViewInit {
     this.updateOption(event, this.vegetationKinds, plant.getKind(), (value) => plant.setKind(value));
   }
 
+  isTreeKind(kind: string): boolean {
+    return isTree(kind);
+  }
+
+  setVegetationSize(plant: VegetationEntity, event: Event): void {
+    const input = event.target as HTMLInputElement;
+    const size = Number(input.value);
+    if (!Number.isFinite(size)) {
+      input.value = String(plant.getSize());
+      return;
+    }
+    plant.setSize(size);
+    input.value = String(plant.getSize());
+  }
+
   setBirdKind(bird: BirdEntity, event: Event): void {
     this.updateOption(event, this.birdKinds, bird.getKind(), (value) => bird.setKind(value));
   }
@@ -1940,6 +1956,7 @@ export class Viewer3dPageComponent implements AfterViewInit {
       };
     }
     if (entity instanceof GroundEntity) {
+      const heightmap = entity.getHeightmap();
       return {
         ...pose,
         type: 'ground',
@@ -1948,6 +1965,7 @@ export class Viewer3dPageComponent implements AfterViewInit {
         depth: entity.getDepth(),
         material: entity.getMaterial(),
         zIndex: entity.getZIndex(),
+        ...(heightmap ? { heightmap } : {}),
       };
     }
     if (entity instanceof VehicleEntity) {
@@ -2009,7 +2027,13 @@ export class Viewer3dPageComponent implements AfterViewInit {
       return { ...pose, type: 'cargo', name: entity.getName(), kind: entity.getKind() };
     }
     if (entity instanceof VegetationEntity) {
-      return { ...pose, type: 'vegetation', name: entity.getName(), kind: entity.getKind() };
+      return {
+        ...pose,
+        type: 'vegetation',
+        name: entity.getName(),
+        kind: entity.getKind(),
+        ...(isTree(entity.getKind()) && entity.getSize() !== 1 ? { size: entity.getSize() } : {}),
+      };
     }
     if (entity instanceof ScreenEntity) {
       return {

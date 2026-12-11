@@ -4,8 +4,11 @@ import { Scene } from '@babylonjs/core/scene';
 import { AbstractEntity, EntityMetadataOptions, isHeldNode } from './abstract-entity';
 import { standInHighlight } from './equipment-kit';
 import { GROUND_MATERIALS, GroundMaterialId, groundMaterial } from './ground-material';
-import { bindGround } from './scene-palette';
+import { HEIGHTMAP_MAX_SAMPLES, Heightmap, type GroundHeightmap } from './heightmap';
+import { bindGround, bindGroundRelief } from './scene-palette';
 import { Vec3 } from './vec3';
+
+export { HEIGHTMAP_MAX_SAMPLES, type GroundHeightmap };
 
 export interface GroundEntityOptions extends EntityMetadataOptions {
   id?: string;
@@ -13,6 +16,8 @@ export interface GroundEntityOptions extends EntityMetadataOptions {
   width?: number;
   depth?: number;
   material?: GroundMaterialId;
+  /** Relief. Column 0 is local −X, row 0 is local −Z. Heights are metres. */
+  heightmap?: GroundHeightmap;
   zIndex?: number;
   position?: Vec3;
   rotation?: Vec3;
@@ -27,6 +32,7 @@ export class GroundEntity extends AbstractEntity {
   private width: number;
   private depth: number;
   private materialId: GroundMaterialId;
+  private heightmap: Heightmap | null;
   private zIndex: number;
   private root: TransformNode | null = null;
 
@@ -37,6 +43,7 @@ export class GroundEntity extends AbstractEntity {
     this.width = requirePositive(options.width ?? DEFAULT_WIDTH, 'width');
     this.depth = requirePositive(options.depth ?? DEFAULT_DEPTH, 'depth');
     this.materialId = resolveMaterial(options.material);
+    this.heightmap = options.heightmap ? new Heightmap(options.heightmap) : null;
     this.zIndex = requireFinite(options.zIndex ?? 0, 'zIndex');
     if (options.position) {
       this.setPosition(options.position.x, options.position.y, options.position.z);
@@ -70,6 +77,25 @@ export class GroundEntity extends AbstractEntity {
     return groundMaterial(this.materialId).color;
   }
 
+  /** Authored relief, or null when the patch is flat. */
+  getHeightmap(): GroundHeightmap | null {
+    return this.heightmap?.toData() ?? null;
+  }
+
+  /**
+   * Height in metres at a point in the ground's local frame.
+   * `x` and `z` are metres from the centre. The result is 0 when the patch is flat or the point lies outside it.
+   */
+  heightAt(x: number, z: number): number {
+    if (!Number.isFinite(x) || !Number.isFinite(z)) {
+      throw new Error('x and z must be finite numbers');
+    }
+    if (!this.heightmap) {
+      return 0;
+    }
+    return this.heightmap.heightAt(x, z, this.width, this.depth);
+  }
+
   getZIndex(): number {
     return this.zIndex;
   }
@@ -100,6 +126,25 @@ export class GroundEntity extends AbstractEntity {
       return this;
     }
     this.zIndex = next;
+    this.rebuild();
+    return this;
+  }
+
+  /** Replaces the relief. `null` flattens the patch. */
+  setHeightmap(heightmap: GroundHeightmap | null): this {
+    if (heightmap === null) {
+      if (!this.heightmap) {
+        return this;
+      }
+      this.heightmap = null;
+      this.rebuild();
+      return this;
+    }
+    const next = new Heightmap(heightmap);
+    if (this.heightmap?.same(next)) {
+      return this;
+    }
+    this.heightmap = next;
     this.rebuild();
     return this;
   }
@@ -146,7 +191,7 @@ export class GroundEntity extends AbstractEntity {
     }
   }
 
-  /** One tiled patch. Copies with the same material and the same tile grid share a mesh. */
+  /** One tiled patch. Copies with the same material, the same tile grid, and the same heightmap share a mesh. */
   private spawn(scene: Scene, pool: boolean): void {
     if (!this.root) {
       return;
@@ -158,13 +203,22 @@ export class GroundEntity extends AbstractEntity {
     mesh.scaling.z = this.depth;
     const tile = groundMaterial(this.materialId).tileMeters;
     const index = GROUND_MATERIALS.findIndex((entry) => entry.id === this.materialId);
-    bindGround(mesh, Math.max(0, index), this.width / tile, this.depth / tile, this.zIndex);
+    const repeatU = this.width / tile;
+    const repeatV = this.depth / tile;
+    const relief = this.heightmap;
+    if (relief) {
+      bindGroundRelief(mesh, Math.max(0, index), repeatU, repeatV, relief.columns, relief.rows, relief.values(), this.zIndex);
+    } else {
+      bindGround(mesh, Math.max(0, index), repeatU, repeatV, this.zIndex);
+    }
     if (pool) {
-      mesh.metadata = { map: true, pool: true, poolKey: this.materialId };
+      mesh.metadata = relief
+        ? { map: true, pool: true, poolKey: `${this.materialId}:${relief.shareKey()}`, relief: true }
+        : { map: true, pool: true, poolKey: this.materialId };
       mesh.isVisible = !this.isHighlighted;
       return;
     }
-    mesh.metadata = { map: true, outline: true };
+    mesh.metadata = relief ? { map: true, outline: true, relief: true } : { map: true, outline: true };
   }
 }
 

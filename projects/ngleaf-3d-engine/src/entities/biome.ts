@@ -1,7 +1,7 @@
 import type { GroundMaterialId } from './ground-material';
 import type { BiomeId, EntityDefinition, SceneFile } from './scene-file';
 import { scenerySize, type SceneryKind, type SceneryProp } from './scenery-entity';
-import type { VegetationKind } from './vegetation-entity';
+import { isTree, TREE_SIZE_MAX, TREE_SIZE_MIN, type VegetationKind } from './vegetation-entity';
 
 export const BIOMES: { id: BiomeId; label: string; icon: string }[] = [
   { id: 'campagne', label: 'Countryside', icon: 'grass' },
@@ -19,6 +19,9 @@ interface Box {
 }
 
 const RING = 320;
+/** Flat ground around the authored site, so placed objects stay on y = 0. */
+const FLAT_MARGIN = 28;
+const TERRAIN_SAMPLES = 41;
 
 export function biomeLabel(biome: BiomeId | undefined): string {
   return BIOMES.find((entry) => entry.id === biome)?.label ?? '';
@@ -30,11 +33,12 @@ export function extendScene(file: SceneFile): EntityDefinition[] {
     return authored;
   }
   const biome = resolveBiome(file.decor.biome);
-  const random = mulberry32(file.decor.seed ?? hashText(biome));
-  return [...generateDecor(biome, random, authored), ...authored];
+  const seed = file.decor.seed ?? hashText(biome);
+  const random = mulberry32(seed);
+  return [...generateDecor(biome, random, authored, seed), ...authored];
 }
 
-function generateDecor(biome: BiomeId, random: () => number, authored: EntityDefinition[]): EntityDefinition[] {
+function generateDecor(biome: BiomeId, random: () => number, authored: EntityDefinition[], seed: number): EntityDefinition[] {
   const reserved = authored.map((definition) => expand(footprint(definition), clearance(definition)));
   const site = boundsOf(reserved) ?? { minX: -20, maxX: 20, minZ: -20, maxZ: 20 };
   const area = expand(site, RING);
@@ -42,14 +46,18 @@ function generateDecor(biome: BiomeId, random: () => number, authored: EntityDef
   let index = 0;
   const nextId = (prefix: string) => `decor-${prefix}-${index++}`;
 
-  generated.push(ground(nextId('sol'), area, groundMaterialFor(biome)));
+  const flat = expand(site, FLAT_MARGIN);
+  const span = Math.max(area.maxX - area.minX, area.maxZ - area.minZ);
+  const plateau = expand(flat, span / (TERRAIN_SAMPLES - 1));
   const water = biome === 'plage' ? waterStrip(site, area) : null;
+  generated.push(ground(nextId('sol'), area, groundMaterialFor(biome), -1, terrain(biome, area, plateau, water, seed)));
   if (water) {
     generated.push(ground(nextId('mer'), water, 'eau', 0));
     reserved.push(water);
   }
 
-  const props = placeScatter(biome, reserved, area, random);
+  const budget = scatterBudget(scatterPlan(biome).max, flat, area);
+  const props = placeScatter(biome, reserved, flat, random, budget);
   if (biome === 'plage' && water) {
     placeShoreBoats(props, reserved, area, water, random);
   }
@@ -65,13 +73,13 @@ function generateDecor(biome: BiomeId, random: () => number, authored: EntityDef
   return generated;
 }
 
-function placeScatter(biome: BiomeId, reserved: Box[], area: Box, random: () => number): SceneryProp[] {
+function placeScatter(biome: BiomeId, reserved: Box[], area: Box, random: () => number, limit: number): SceneryProp[] {
   const plan = scatterPlan(biome);
   const props: SceneryProp[] = [];
   const width = area.maxX - area.minX;
   const depth = area.maxZ - area.minZ;
   let attempts = 0;
-  while (props.length < plan.max && attempts < plan.max * 8) {
+  while (props.length < limit && attempts < limit * 8) {
     attempts += 1;
     tryPlace(props, reserved, area, random, plan.pick(random), random() * width + area.minX, random() * depth + area.minZ);
   }
@@ -198,7 +206,13 @@ function scatterPlan(biome: BiomeId): { max: number; pick: (random: () => number
   };
 }
 
-function ground(id: string, box: Box, material: GroundMaterialId, zIndex = -1): EntityDefinition {
+function ground(
+  id: string,
+  box: Box,
+  material: GroundMaterialId,
+  zIndex = -1,
+  heightmap?: { columns: number; rows: number; heights: number[] },
+): EntityDefinition {
   return {
     type: 'ground',
     id,
@@ -207,10 +221,120 @@ function ground(id: string, box: Box, material: GroundMaterialId, zIndex = -1): 
     depth: box.maxZ - box.minZ,
     material,
     zIndex,
+    ...(heightmap ? { heightmap } : {}),
     showLabel: false,
     position: { x: (box.minX + box.maxX) / 2, y: 0, z: (box.minZ + box.maxZ) / 2 },
     rotation: { x: 0, y: 0, z: 0 },
   };
+}
+
+/**
+ * Hills outside the plateau. Samples that cover the plateau stay at 0, including one
+ * extra step so bilinear interpolation does not lift the ground under the site.
+ */
+function terrain(
+  biome: BiomeId,
+  area: Box,
+  plateau: Box,
+  water: Box | null,
+  seed: number,
+): { columns: number; rows: number; heights: number[] } {
+  const columns = TERRAIN_SAMPLES;
+  const rows = TERRAIN_SAMPLES;
+  const width = area.maxX - area.minX;
+  const depth = area.maxZ - area.minZ;
+  const profile = terrainProfile(biome);
+  const heights: number[] = [];
+  for (let row = 0; row < rows; row += 1) {
+    const z = area.minZ + (row / (rows - 1)) * depth;
+    for (let column = 0; column < columns; column += 1) {
+      const x = area.minX + (column / (columns - 1)) * width;
+      heights.push(reliefAt(x, z, plateau, water, seed, profile));
+    }
+  }
+  return { columns, rows, heights };
+}
+
+function reliefAt(
+  x: number,
+  z: number,
+  plateau: Box,
+  water: Box | null,
+  seed: number,
+  profile: { amplitude: number; rise: number; frequency: number },
+): number {
+  if (containsPoint(plateau, x, z)) {
+    return 0;
+  }
+  if (water && z >= water.minZ - 4) {
+    return 0;
+  }
+  const distance = outsideDistance(plateau, x, z);
+  const slope = smoothstep(0, profile.rise, distance);
+  const wave = 0.4 + 0.6 * terrainNoise(x, z, seed, profile.frequency);
+  const height = slope * profile.amplitude * wave;
+  return Math.round(height * 100) / 100;
+}
+
+function terrainProfile(biome: BiomeId): { amplitude: number; rise: number; frequency: number } {
+  if (biome === 'foret') {
+    return { amplitude: 11, rise: 55, frequency: 0.018 };
+  }
+  if (biome === 'desert') {
+    return { amplitude: 6, rise: 42, frequency: 0.035 };
+  }
+  if (biome === 'plage') {
+    return { amplitude: 3.5, rise: 36, frequency: 0.04 };
+  }
+  if (biome === 'ville') {
+    return { amplitude: 2.5, rise: 110, frequency: 0.012 };
+  }
+  return { amplitude: 7, rise: 70, frequency: 0.02 };
+}
+
+function terrainNoise(x: number, z: number, seed: number, frequency: number): number {
+  const shift = (seed % 997) * 0.17;
+  const broad = Math.sin((x + shift) * frequency) * Math.cos((z - shift * 0.4) * frequency * 0.85);
+  const fine = Math.sin((x * 0.65 - z) * frequency * 2.1 + shift);
+  return clamp01(broad * 0.65 + fine * 0.35 + 0.5);
+}
+
+function outsideDistance(box: Box, x: number, z: number): number {
+  const dx = Math.max(box.minX - x, x - box.maxX, 0);
+  const dz = Math.max(box.minZ - z, z - box.maxZ, 0);
+  return Math.hypot(dx, dz);
+}
+
+function containsPoint(box: Box, x: number, z: number): boolean {
+  return x >= box.minX && x <= box.maxX && z >= box.minZ && z <= box.maxZ;
+}
+
+function smoothstep(edge0: number, edge1: number, value: number): number {
+  const span = edge1 - edge0;
+  if (!(span > 0)) {
+    return value >= edge1 ? 1 : 0;
+  }
+  const t = clamp01((value - edge0) / span);
+  return t * t * (3 - 2 * t);
+}
+
+function clamp01(value: number): number {
+  if (value < 0) {
+    return 0;
+  }
+  if (value > 1) {
+    return 1;
+  }
+  return value;
+}
+
+function scatterBudget(max: number, flat: Box, area: Box): number {
+  const flatArea = (flat.maxX - flat.minX) * (flat.maxZ - flat.minZ);
+  const fullArea = (area.maxX - area.minX) * (area.maxZ - area.minZ);
+  if (!(fullArea > 0)) {
+    return max;
+  }
+  return Math.max(18, Math.min(max, Math.round(max * flatArea / fullArea)));
 }
 
 function waterStrip(site: Box, area: Box): Box | null {
@@ -250,7 +374,7 @@ function entitySize(definition: EntityDefinition): { width: number; depth: numbe
     case 'vehicle':
       return vehicleSize(definition.kind);
     case 'vegetation':
-      return vegetationSize(definition.kind);
+      return vegetationSize(definition.kind, definition.size);
     case 'scenery':
       return { width: 0, depth: 0 };
     case 'equipment':
@@ -316,8 +440,12 @@ const VEGETATION_SIZE: Record<VegetationKind, { width: number; depth: number }> 
   pot: { width: 0.8, depth: 0.8 },
 };
 
-function vegetationSize(kind: VegetationKind | undefined): { width: number; depth: number } {
-  return (kind && VEGETATION_SIZE[kind]) || { width: 1.8, depth: 1.8 };
+function vegetationSize(kind: VegetationKind | undefined, size?: number): { width: number; depth: number } {
+  const base = (kind && VEGETATION_SIZE[kind]) || { width: 1.8, depth: 1.8 };
+  const scale = kind && isTree(kind) && size !== undefined && Number.isFinite(size)
+    ? Math.min(TREE_SIZE_MAX, Math.max(TREE_SIZE_MIN, size))
+    : 1;
+  return { width: base.width * scale, depth: base.depth * scale };
 }
 
 function equipmentSize(definition: { kind?: string; path?: { x: number; z: number }[] }): { width: number; depth: number } {

@@ -256,8 +256,13 @@ function writeHost(host: Host, camera: Vector3 | null): void {
 }
 
 /** A ground stays clickable for map placement after its mesh becomes the shared host. */
-function mapMetadata(mesh: Mesh, owners: string[]): { thinOwners: string[]; map?: true } {
-  const map = (mesh.metadata as { map?: boolean } | null)?.map === true;
+function mapMetadata(mesh: Mesh, owners: string[]): { thinOwners: string[]; map?: true; relief?: true } {
+  const source = mesh.metadata as { map?: boolean; relief?: boolean } | null;
+  const map = source?.map === true;
+  const relief = source?.relief === true;
+  if (map && relief) {
+    return { thinOwners: owners, map: true, relief: true };
+  }
   return map ? { thinOwners: owners, map: true } : { thinOwners: owners };
 }
 
