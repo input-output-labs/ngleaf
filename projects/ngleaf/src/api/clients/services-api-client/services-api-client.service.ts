@@ -3,6 +3,7 @@ import { Observable } from 'rxjs';
 import { LeafAuthHttpClient } from '../auth-http-client/leaf-auth-http-client.service';
 import { LeafApiClientConfig, LeafApiClientConfigServiceToken } from '../api-client-config.module';
 import { LeafService, PlanAttachment } from '../../models/services';
+import { LeafPage, leafAllPages } from '../../models/leaf-page.model';
 
 @Injectable()
 export class ServicesApiClientService {
@@ -30,7 +31,7 @@ export class ServicesApiClientService {
    * Update a service
    */
   public updateService(id: string, service: LeafService): Observable<LeafService> {
-    return this.authHttp.put<LeafService>(`${this.config.serverUrl}/payment/services/${id}`, service);
+    return this.authHttp.patch<LeafService>(`${this.config.serverUrl}/payment/services/${id}`, service);
   }
 
   /**
@@ -44,53 +45,41 @@ export class ServicesApiClientService {
    * Get all services for a specific organization
    */
   public getServicesByOrganization(organizationId: string): Observable<LeafService[]> {
-    return this.authHttp.get<LeafService[]>(`${this.config.serverUrl}/payment/services/organization/${organizationId}`);
+    return this.servicesPage(`/payment/services/organization/${organizationId}`);
   }
 
-  /**
-   * Get all services for a specific account
-   */
   public getServicesByAccount(accountId: string): Observable<LeafService[]> {
-    return this.authHttp.get<LeafService[]>(`${this.config.serverUrl}/payment/services/account/${accountId}`);
+    return this.servicesPage(`/payment/services/account/${accountId}`);
   }
 
-  /**
-   * Get all services for the current user's organization
-   */
   public getMyOrganizationServices(): Observable<LeafService[]> {
-    return this.authHttp.get<LeafService[]>(`${this.config.serverUrl}/payment/services/my-organization`);
+    return this.servicesPage('/payment/services/my-organization');
   }
 
-  /**
-   * Get all services for the current user
-   */
   public getMyAccountServices(): Observable<LeafService[]> {
-    return this.authHttp.get<LeafService[]>(`${this.config.serverUrl}/payment/services/my-account`);
+    return this.servicesPage('/payment/services/my-account');
   }
 
-  /**
-   * Search services by key and attachment type
-   */
   public searchServices(key: string, attachmentType: PlanAttachment, attachedTo: string): Observable<LeafService[]> {
     const params = new URLSearchParams();
     params.set('key', key);
     params.set('attachmentType', attachmentType.toString());
     params.set('attachedTo', attachedTo);
-    
-    return this.authHttp.get<LeafService[]>(`${this.config.serverUrl}/payment/services/search?${params.toString()}`);
+    return this.servicesPage(`/payment/services/search?${params.toString()}`);
   }
 
-  /**
-   * Get all services (admin only)
-   */
   public getAllServices(): Observable<LeafService[]> {
-    return this.authHttp.get<LeafService[]>(`${this.config.serverUrl}/payment/services`);
+    return this.servicesPage('/payment/services');
   }
 
-  /**
-   * Get available services options
-   */
   public fetchAvailableServices(): Observable<LeafService[]> {
-    return this.authHttp.get<LeafService[]>(`${this.config.serverUrl}/payment/services/options`);
+    return this.servicesPage('/payment/services/options');
+  }
+
+  private servicesPage(path: string): Observable<LeafService[]> {
+    const separator = path.includes('?') ? '&' : '?';
+    return leafAllPages((limit, offset) => this.authHttp.get<LeafPage<LeafService>>(
+      `${this.config.serverUrl}${path}${separator}limit=${limit}&offset=${offset}`
+    ));
   }
 }

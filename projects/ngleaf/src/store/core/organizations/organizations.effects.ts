@@ -177,10 +177,12 @@ export class OrganizationsEffects {
   removeUserFromOrganization$ = createEffect(() =>
     this.actions$.pipe(
       ofType(OrganizationsActions.removeUserFromOrganization),
-      switchMap((payload: { accountId: string }) =>
+      withLatestFrom(this.store.select(selectCurrentOrganizationId)),
+      switchMap(([payload, organizationId]) =>
         this.organizationApiClient
           .removeUserFromOrganization(payload.accountId)
           .pipe(
+            switchMap(() => this.organizationApiClient.getOrganizationById(organizationId)),
             map((organization: LeafOrganization) => OrganizationsActions.removeUserFromOrganizationSuccess({data: organization})),
             catchError((error) =>
               of(OrganizationsActions.removeUserFromOrganizationFailure({ error }))
@@ -270,10 +272,12 @@ export class OrganizationsEffects {
   deleteRole$ = createEffect(() =>
     this.actions$.pipe(
       ofType(OrganizationsActions.deleteRole),
-      switchMap((payload: { role: OrganizationRole }) =>
+      withLatestFrom(this.store.select(selectCurrentOrganizationId)),
+      switchMap(([payload, organizationId]) =>
         this.organizationApiClient
           .deleteRole(payload.role)
           .pipe(
+            switchMap(() => this.organizationApiClient.getOrganizationById(organizationId)),
             map((organization: LeafOrganization) => OrganizationsActions.deleteRoleSuccess({data: organization})),
             catchError((error) =>
               of(OrganizationsActions.deleteRoleFailure({ error }))

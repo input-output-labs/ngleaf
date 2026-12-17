@@ -7,6 +7,7 @@ import {
 } from "../api-client-config.module";
 import { LeafEmailingCategory } from "../../models/emailing/leaf-emailing-category.model";
 import { LeafBatchCreationAction } from "../../models/emailing/leaf-batch-creation-action.model";
+import { LeafPage, leafAllPages } from "../../models/leaf-page.model";
 
 @Injectable()
 export class EmailingApiClientService {
@@ -16,9 +17,9 @@ export class EmailingApiClientService {
   ) {}
 
   public fetchCategories(): Observable<LeafEmailingCategory[]> {
-    return this.authHttp.get<LeafEmailingCategory[]>(
-      this.config.serverUrl + "/emailing/categories"
-    );
+    return leafAllPages((limit, offset) => this.authHttp.get<LeafPage<LeafEmailingCategory>>(
+      this.config.serverUrl + `/emailing/categories?limit=${limit}&offset=${offset}`
+    ));
   }
 
   public fetchCategory(id: string): Observable<LeafEmailingCategory> {
@@ -40,14 +41,14 @@ export class EmailingApiClientService {
     id: string,
     category: LeafEmailingCategory
   ): Observable<LeafEmailingCategory> {
-    return this.authHttp.put<LeafEmailingCategory>(
+    return this.authHttp.patch<LeafEmailingCategory>(
       this.config.serverUrl + "/emailing/categories/" + id,
       category
     );
   }
 
-  public deleteCategory(id: string): Observable<LeafEmailingCategory> {
-    return this.authHttp.delete<LeafEmailingCategory>(
+  public deleteCategory(id: string): Observable<void> {
+    return this.authHttp.delete<void>(
       this.config.serverUrl + "/emailing/categories/" + id
     );
   }

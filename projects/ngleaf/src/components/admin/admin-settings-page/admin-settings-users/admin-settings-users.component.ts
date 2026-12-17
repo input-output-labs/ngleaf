@@ -93,14 +93,14 @@ export class AdminSettingsUsersComponent {
           this.adminService.searchUsers({
             email: emailFilter?.trim() || undefined,
             orderBy: sortBy,
-            page: pageIndex,
-            pageSize,
+            limit: pageSize,
+            offset: pageIndex * pageSize,
           })
         )
       );
 
-      this.searchedUsersCount$ = this.searchResult$.pipe(map(result => result.totalCount));
-      this.shownUsers$ = this.searchResult$.pipe(map(result => result.accounts));
+      this.searchedUsersCount$ = this.searchResult$.pipe(map(result => result.pagination?.total ?? 0));
+      this.shownUsers$ = this.searchResult$.pipe(map(result => result.items ?? []));
     }
 
   public onPageEvent(pageEvent: PageEvent) {

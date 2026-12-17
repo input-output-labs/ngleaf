@@ -3,6 +3,7 @@ import { Observable } from 'rxjs';
 import { LeafAuthHttpClient } from '../auth-http-client/leaf-auth-http-client.service';
 import { LeafApiClientConfig, LeafApiClientConfigServiceToken } from '../api-client-config.module';
 import { LeafStatistic } from '../../models/leaf-statistic.model';
+import { LeafPage, leafAllPages } from '../../models/leaf-page.model';
 
 @Injectable()
 export class StatisticsApiClientService {
@@ -12,6 +13,8 @@ export class StatisticsApiClientService {
     ) {}
 
     public fetchStatistics(): Observable<LeafStatistic[]> {
-      return this.authHttp.get<LeafStatistic[]>(this.config.serverUrl + '/statistics');
+      return leafAllPages((limit, offset) => this.authHttp.get<LeafPage<LeafStatistic>>(
+        this.config.serverUrl + `/statistics?limit=${limit}&offset=${offset}`
+      ));
     }
 }

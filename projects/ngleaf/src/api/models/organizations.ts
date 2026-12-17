@@ -1,4 +1,5 @@
 import { LeafAccountModel, LeafAccountProfile } from "./leaf-account.model";
+import { LeafPage } from "./leaf-page.model";
 
 export interface OrganizationMembership {
   accountId: string;
@@ -89,13 +90,8 @@ export type OrganizationSearchOrder = 'CREATION_DATE' | 'NAME';
 export interface OrganizationSearchCriteria {
   name?: string;
   orderBy?: OrganizationSearchOrder;
-  page?: number;
-  pageSize?: number;
+  limit?: number;
+  offset?: number;
 }
 
-export interface OrganizationSearchResponse {
-  organizations: LeafOrganization[];
-  totalCount: number;
-  pageCount: number;
-  currentPage: number;
-}
+export type OrganizationSearchResponse = LeafPage<LeafOrganization>;

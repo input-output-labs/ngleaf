@@ -38,6 +38,10 @@ export interface LeafPaymentPlan {
     inTrial: boolean;
 }
 
+export interface PaymentMethodCheckout {
+  url: string;
+}
+
 export interface PaymentMethod {
 	brand: string;
     funding: string;
