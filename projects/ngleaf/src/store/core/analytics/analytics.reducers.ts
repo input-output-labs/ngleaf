@@ -28,9 +28,9 @@ export function analyticsReducer(reducerState, action): AnalyticsState {
       const events = [...state.events, event];
       return { ...state, events };
     }),
-    on(setPushEventsCall, (state: AnalyticsState, { call }) => ({
+    on(setPushEventsCall, (state: AnalyticsState) => ({
       ...state,
-      pushEvents: createAsyncTypeFromCall(call),
+      pushEvents: createAsyncTypeFromCall(),
     })),
     on(setPushEventsSuccess, (state: AnalyticsState) => ({
       ...state,

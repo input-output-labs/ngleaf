@@ -1,0 +1,15 @@
+{
+  "orchestrations": [
+    {
+      "id": "arrivee-kiosque",
+      "name": "Walk to the kiosk",
+      "description": "The visitor walks up to the kiosk and waves.",
+      "actor": "visiteur",
+      "framing": { "x": 0, "y": 2, "z": 4, "radius": 16, "alpha": 0.2 },
+      "steps": [
+        { "action": "go", "to": { "x": -1.2, "z": 4.2 } },
+        { "type": "animation", "animation": "salut" }
+      ]
+    }
+  ]
+}

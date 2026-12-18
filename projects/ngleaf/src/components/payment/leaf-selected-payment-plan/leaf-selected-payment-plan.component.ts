@@ -56,8 +56,8 @@ export class LeafSelectedPaymentPlanComponent implements OnInit, OnDestroy {
   }
 
   public performPlanCheckout() {
-    this.paymentApiClientService.performPlanCheckout().subscribe((checkout: {checkout_url: string}) => {
-      this.document.location.href = checkout.checkout_url;
+    this.paymentApiClientService.performPlanCheckout().subscribe((checkout) => {
+      this.document.location.href = checkout.url;
     })
   }
 

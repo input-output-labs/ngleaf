@@ -2,11 +2,11 @@ import { Injectable, Inject } from '@angular/core';
 import { Store } from '@ngrx/store';
 import { Observable } from 'rxjs';
 
-// import { LeafAccountModel, LeafAuthorizedEmailModel } from '../../../models/index';
 import { AccountSearchCriteria, AccountSearchResponse, LeafAccountModel, LeafAuthorizedEmailModel } from '../../../api/models/index';
 import { LeafAuthHttpClient } from '../../../api/clients/index';
 import { LeafConfigServiceToken } from '../../leaf-config.module';
 import { setAdministrators, setAuthorizedEmails, setUsers } from '../../../store/core/administration/administration.actions';
+import { LeafPage, leafAllPages } from '../../../api/models/leaf-page.model';
 
 @Injectable()
 export class LeafAdminService {
@@ -18,11 +18,11 @@ export class LeafAdminService {
   ) {}
 
   public fetchAuthorizedEmail() {
-    this.authHttp
-      .get<LeafAuthorizedEmailModel[]>(this.config.serverUrl + '/admin/authorizedemails')
-      .subscribe((emails: LeafAuthorizedEmailModel[]) => {
-        this.store.dispatch(setAuthorizedEmails({authorizedEmails: emails}));
-      });
+    leafAllPages((limit, offset) => this.authHttp.get<LeafPage<LeafAuthorizedEmailModel>>(
+      this.config.serverUrl + `/admin/authorizedemails?limit=${limit}&offset=${offset}`
+    )).subscribe((emails: LeafAuthorizedEmailModel[]) => {
+      this.store.dispatch(setAuthorizedEmails({authorizedEmails: emails}));
+    });
   }
 
   public addAuthorizedEmail(emails: string[]) {
@@ -38,19 +38,19 @@ export class LeafAdminService {
   }
 
   public fetchAdmins() {
-    this.authHttp
-      .get<string[]>(this.config.serverUrl + '/admin/admins')
-      .subscribe((administrators: string[]) => {
-        this.store.dispatch(setAdministrators({administrators}));
-      });
+    leafAllPages((limit, offset) => this.authHttp.get<LeafPage<string>>(
+      this.config.serverUrl + `/admin/admins?limit=${limit}&offset=${offset}`
+    )).subscribe((administrators: string[]) => {
+      this.store.dispatch(setAdministrators({administrators}));
+    });
   }
 
   public fetchUsers() {
-    this.authHttp
-      .get<LeafAccountModel[]>(this.config.serverUrl + '/account/all')
-      .subscribe((users: LeafAccountModel[]) => {
-        this.store.dispatch(setUsers({users}));
-      });
+    leafAllPages((limit, offset) => this.authHttp.get<LeafPage<LeafAccountModel>>(
+      this.config.serverUrl + `/account/all?limit=${limit}&offset=${offset}`
+    )).subscribe((users: LeafAccountModel[]) => {
+      this.store.dispatch(setUsers({users}));
+    });
   }
 
   public searchUsers(criteria: AccountSearchCriteria): Observable<AccountSearchResponse> {

@@ -6,6 +6,7 @@ import {
   LeafApiClientConfigServiceToken,
 } from "../api-client-config.module";
 import { LeafNotificationModel } from "../../models/notifications.model";
+import { LeafPage, leafAllPages, leafPageItems } from "../../models/leaf-page.model";
 
 @Injectable()
 export class NotificationApiClientService {
@@ -15,15 +16,15 @@ export class NotificationApiClientService {
   ) {}
 
   public fetchMyNotifications(): Observable<LeafNotificationModel[]> {
-    return this.authHttp.get<LeafNotificationModel[]>(
-      this.config.serverUrl + "/notifications/mine"
-    );
+    return leafAllPages((limit, offset) => this.authHttp.get<LeafPage<LeafNotificationModel>>(
+      this.config.serverUrl + `/notifications/mine?limit=${limit}&offset=${offset}`
+    ));
   }
 
   public setNotificationsAsSeen(notifications: LeafNotificationModel[]): Observable<LeafNotificationModel[]> {
-    return this.authHttp.post<LeafNotificationModel[]>(
+    return leafPageItems(this.authHttp.post<LeafPage<LeafNotificationModel>>(
       this.config.serverUrl + "/notifications/seen",
       notifications.map(notification => notification.id)
-    );
+    ));
   }
 }

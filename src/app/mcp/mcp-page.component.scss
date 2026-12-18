@@ -1,0 +1,119 @@
+$ink: #111111;
+$muted: #6b6b6b;
+$border: #e6e6e6;
+
+.mcp-key {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+
+  input {
+    min-width: 16rem;
+    padding: 0.55rem 0.75rem;
+    border: 1px solid $border;
+    border-radius: 0.6rem;
+    font: inherit;
+    color: $ink;
+  }
+
+  button {
+    padding: 0.55rem 0.9rem;
+    border: 1px solid $ink;
+    border-radius: 0.6rem;
+    background: $ink;
+    color: #ffffff;
+    font: inherit;
+    cursor: pointer;
+  }
+}
+
+.mcp-error {
+  margin: 0 0 1.5rem;
+  color: #8a1f1f;
+}
+
+section {
+  margin-bottom: 2rem;
+
+  h2 {
+    margin: 0 0 0.75rem;
+    font-size: 1.1rem;
+    font-weight: 600;
+  }
+}
+
+.mcp-empty {
+  margin: 0;
+  color: $muted;
+}
+
+ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+li {
+  padding: 0.9rem 1rem;
+  border: 1px solid $border;
+  border-radius: 0.9rem;
+
+  p {
+    margin: 0.35rem 0;
+    color: $muted;
+  }
+
+  code {
+    font-size: 0.85rem;
+  }
+}
+
+.mcp-entry__head {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+
+  span {
+    color: $muted;
+    font-size: 0.8rem;
+    letter-spacing: 0.04em;
+  }
+}
+
+.mcp-scope {
+  display: inline-block;
+  margin-top: 0.45rem;
+  margin-left: 0.6rem;
+  font-size: 0.75rem;
+  color: $muted;
+}
+
+.mcp-schemas {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+  gap: 0.75rem;
+  margin-top: 0.8rem;
+
+  h3 {
+    margin: 0 0 0.35rem;
+    font-size: 0.75rem;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: $muted;
+  }
+
+  pre {
+    margin: 0;
+    max-height: 18rem;
+    overflow: auto;
+    padding: 0.7rem 0.8rem;
+    border-radius: 0.6rem;
+    background: #f7f7f7;
+    font-size: 0.75rem;
+    line-height: 1.4;
+  }
+}

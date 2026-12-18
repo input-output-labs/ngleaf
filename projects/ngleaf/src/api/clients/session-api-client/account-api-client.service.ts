@@ -3,6 +3,7 @@ import { catchError, map, Observable, of } from 'rxjs';
 
 import { LeafAuthHttpClient } from '../auth-http-client/leaf-auth-http-client.service';
 import { AccountSearchCriteria, AccountSearchResponse, JWTModel, LeafAccountModel, LeafAccountProfile, LoginModel, PasswordChangingModel, PasswordResettingModel, RegistrationModel } from '../../models/index';
+import { LeafPage, leafPageItems } from '../../models/leaf-page.model';
 
 import { LeafApiClientConfig, LeafApiClientConfigServiceToken } from '../api-client-config.module';
 import { HttpParams } from '@angular/common/http';
@@ -99,10 +100,10 @@ export class AccountApiClient {
 
   public autocomplete(input: string): Observable<LeafAccountModel[]> {
     const params = new HttpParams().set("input", input);
-    return this.authHttp.get<LeafAccountModel[]>(
+    return leafPageItems(this.authHttp.get<LeafPage<LeafAccountModel>>(
       this.config.serverUrl + "/account/autocomplete",
       { params }
-    );
+    ));
   }
 
   public searchAccounts(criteria: AccountSearchCriteria): Observable<AccountSearchResponse> {

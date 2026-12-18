@@ -1,6 +1,6 @@
 {
   "name": "@input-output-labs/ngleaf",
-  "version": "2.21.04",
+  "version": "3.0.0",
   "publishConfig": {
     "registry": "https://npm.pkg.github.com"
   },

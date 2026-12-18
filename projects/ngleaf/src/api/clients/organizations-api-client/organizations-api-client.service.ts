@@ -5,6 +5,7 @@ import { LeafAuthHttpClient } from '../auth-http-client/leaf-auth-http-client.se
 import { LeafApiClientConfig, LeafApiClientConfigServiceToken } from '../api-client-config.module';
 import { LeafOrganization, OrganizationInvitationData, OrganizationRole, OrganizationCandidatureData, OrganizationSearchCriteria, OrganizationSearchResponse } from '../../models/organizations';
 import { LeafAccountModel, LeafAccountProfile } from '../../models/leaf-account.model';
+import { LeafPage, leafAllPages, leafPageItems } from '../../models/leaf-page.model';
 
 @Injectable()
 export class OrganizationsApiClientService {
@@ -14,14 +15,17 @@ export class OrganizationsApiClientService {
     ) {}
 
     public listAllOrganizations(options?: { nameFilter?: string; limit?: number }): Observable<LeafOrganization[]> {
-      let params = new HttpParams();
-      if (options?.nameFilter) {
-        params = params.set('nameFilter', options.nameFilter);
-      }
+      const fetchPage = (limit: number, offset: number) => {
+        let params = new HttpParams().set('limit', String(limit)).set('offset', String(offset));
+        if (options?.nameFilter) {
+          params = params.set('nameFilter', options.nameFilter);
+        }
+        return this.authHttp.get<LeafPage<LeafOrganization>>(`${this.config.serverUrl}/organizations`, { params });
+      };
       if (options?.limit != null) {
-        params = params.set('limit', options.limit.toString());
+        return leafPageItems(fetchPage(options.limit, 0));
       }
-      return this.authHttp.get<LeafOrganization[]>(`${this.config.serverUrl}/organizations`, { params });
+      return leafAllPages(fetchPage);
     }
 
     public searchOrganizations(criteria: OrganizationSearchCriteria): Observable<OrganizationSearchResponse> {
@@ -32,7 +36,10 @@ export class OrganizationsApiClientService {
     }
 
     public listMyOrganizations(): Observable<LeafOrganization[]> {
-      return this.authHttp.get<LeafOrganization[]>(`${this.config.serverUrl}/organizations/mine`);
+      return leafAllPages((limit, offset) => this.authHttp.get<LeafPage<LeafOrganization>>(
+        `${this.config.serverUrl}/organizations/mine`,
+        { params: new HttpParams().set('limit', String(limit)).set('offset', String(offset)) }
+      ));
     }
 
     public getOrganizationById(id: string): Observable<LeafOrganization> {
@@ -40,7 +47,10 @@ export class OrganizationsApiClientService {
     }
 
     public listOrganizationUsersById(id: string): Observable<LeafAccountModel[]> {
-      return this.authHttp.get<LeafAccountModel[]>(`${this.config.serverUrl}/organizations/${id}/members`);
+      return leafAllPages((limit, offset) => this.authHttp.get<LeafPage<LeafAccountModel>>(
+        `${this.config.serverUrl}/organizations/${id}/members`,
+        { params: new HttpParams().set('limit', String(limit)).set('offset', String(offset)) }
+      ));
     }
 
     public createOrganization(organization: LeafOrganization): Observable<LeafOrganization> {
@@ -51,16 +61,16 @@ export class OrganizationsApiClientService {
       return this.authHttp.post<LeafOrganization>(`${this.config.serverUrl}/organizations/${organizationId}/profile`, profile);
     }
 
-    public addUsersToOrganization(id: string, accountIds: string[]): Observable<LeafOrganization> {
-      return this.authHttp.post<LeafOrganization>(`${this.config.serverUrl}/organizations/${id}/members`, {accountIds});
+    public addUsersToOrganization(id: string, accountIds: string[]): Observable<void> {
+      return this.authHttp.post<void>(`${this.config.serverUrl}/organizations/${id}/members`, {accountIds});
     }
 
-    public removeUserFromOrganization(accountId: string): Observable<LeafOrganization> {
-      return this.authHttp.delete<LeafOrganization>(`${this.config.serverUrl}/organizations/selected/members/${accountId}`);
+    public removeUserFromOrganization(accountId: string): Observable<void> {
+      return this.authHttp.delete<void>(`${this.config.serverUrl}/organizations/selected/members/${accountId}`);
     }
 
     public setUserRole(accountId: string, role: string): Observable<LeafOrganization> {
-      return this.authHttp.put<LeafOrganization>(`${this.config.serverUrl}/organizations/selected/members/${accountId}/role`, {role});
+      return this.authHttp.patch<LeafOrganization>(`${this.config.serverUrl}/organizations/selected/members/${accountId}/role`, {role});
     }
 
     public inviteUserToOrganization(email: string): Observable<LeafOrganization> {
@@ -88,11 +98,11 @@ export class OrganizationsApiClientService {
     }
 
     public updateRole(roleName: string, role: OrganizationRole): Observable<LeafOrganization> {
-      return this.authHttp.put<LeafOrganization>(`${this.config.serverUrl}/organizations/selected/policies/roles/${roleName}`, role);
+      return this.authHttp.patch<LeafOrganization>(`${this.config.serverUrl}/organizations/selected/policies/roles/${roleName}`, role);
     }
 
-    public deleteRole(role: OrganizationRole): Observable<LeafOrganization> {
-      return this.authHttp.delete<LeafOrganization>(`${this.config.serverUrl}/organizations/selected/policies/roles/${role.name}`);
+    public deleteRole(role: OrganizationRole): Observable<void> {
+      return this.authHttp.delete<void>(`${this.config.serverUrl}/organizations/selected/policies/roles/${role.name}`);
     }
 
     public updateGenericData(targetId: string, genericData: { [key: string]: string }): Observable<LeafAccountModel> {

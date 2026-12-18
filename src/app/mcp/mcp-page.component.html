@@ -1,0 +1,71 @@
+<app-layout
+  eyebrow="MCP"
+  title="Catalogue MCP"
+  baseline="Tools et resources annotés @MCPInclude, limités à ce que le compte connecté peut appeler. Une clé privée restreint la liste à ses scopes."
+  [loading]="loading">
+  <form layoutActions class="mcp-key" (ngSubmit)="load()">
+    <input
+      type="password"
+      name="apiKey"
+      [(ngModel)]="apiKey"
+      placeholder="Clé privée (optionnelle)"
+      autocomplete="off" />
+    <button type="submit">Appliquer</button>
+  </form>
+
+  <div layoutMain>
+    <p class="mcp-error" *ngIf="error">{{ error }}</p>
+
+    <section>
+      <h2>Resources</h2>
+      <p class="mcp-empty" *ngIf="!loading && catalog.resources.length === 0">Aucune resource accessible.</p>
+      <ul>
+        <li *ngFor="let entry of catalog.resources">
+          <div class="mcp-entry__head">
+            <strong>{{ entry.name }}</strong>
+            <span>{{ entry.method }}</span>
+          </div>
+          <p>{{ entry.description }}</p>
+          <code>{{ entry.path }}</code>
+          <span class="mcp-scope" *ngIf="entry.scope">{{ entry.scope }}</span>
+          <div class="mcp-schemas">
+            <div>
+              <h3>Requête</h3>
+              <pre>{{ schema(entry.requestSchema) }}</pre>
+            </div>
+            <div>
+              <h3>Réponse</h3>
+              <pre>{{ schema(entry.responseSchema) }}</pre>
+            </div>
+          </div>
+        </li>
+      </ul>
+    </section>
+
+    <section>
+      <h2>Tools</h2>
+      <p class="mcp-empty" *ngIf="!loading && catalog.tools.length === 0">Aucun tool accessible.</p>
+      <ul>
+        <li *ngFor="let entry of catalog.tools">
+          <div class="mcp-entry__head">
+            <strong>{{ entry.name }}</strong>
+            <span>{{ entry.method }}</span>
+          </div>
+          <p>{{ entry.description }}</p>
+          <code>{{ entry.path }}</code>
+          <span class="mcp-scope" *ngIf="entry.scope">{{ entry.scope }}</span>
+          <div class="mcp-schemas">
+            <div>
+              <h3>Requête</h3>
+              <pre>{{ schema(entry.requestSchema) }}</pre>
+            </div>
+            <div>
+              <h3>Réponse</h3>
+              <pre>{{ schema(entry.responseSchema) }}</pre>
+            </div>
+          </div>
+        </li>
+      </ul>
+    </section>
+  </div>
+</app-layout>

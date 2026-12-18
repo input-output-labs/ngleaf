@@ -13,6 +13,7 @@ import { listMyOrganizationsCall } from '../../../store/core/organizations/organ
 import { fetchEligibilitesCall } from '../../../store/core/eligibilities/eligibilities.actions';
 import { AsyncType } from '../../../store/common/index';
 import { JWTModel, LeafAccountModel, LeafEligibilities, LeafNotificationModel, LeafOrganization, LeafSetupResponse, RegistrationModel } from '../../../api/models/index';
+import { LeafPage, leafAllPages } from '../../../api/models/leaf-page.model';
 import { selectSponsorCode, setSetSponsorCall, setSponsorCode } from '../../../store/sponsoring/index';
 
 @Injectable()
@@ -276,7 +277,9 @@ export class LeafSessionService {
   }
 
   public listAccessTokenScopes(): Observable<string[]> {
-    return this.authHttp.get<string[]>(this.config.serverUrl + '/account/scopes');
+    return leafAllPages((limit, offset) => this.authHttp.get<LeafPage<string>>(
+      this.config.serverUrl + `/account/scopes?limit=${limit}&offset=${offset}`
+    ));
   }
 
   public addPrivateToken(name, expiration, scopes: string[]): Promise<string> {

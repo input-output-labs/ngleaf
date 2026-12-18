@@ -31,8 +31,8 @@ export class LeafCustomerDefaultPaymentCardComponent {
   
 
   public performCustomerDefaultPaymentCardCheckout() {
-    this.paymentApiClientService.performCustomerDefaultPaymentCardCheckout().subscribe((checkout: {checkout_url: string}) => {
-      this.document.location.href = checkout.checkout_url;
+    this.paymentApiClientService.performCustomerDefaultPaymentCardCheckout().subscribe((checkout) => {
+      this.document.location.href = checkout.url;
     })
   }
 }

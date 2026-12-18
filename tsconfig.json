@@ -28,6 +28,9 @@
       ],
       "ngleaf/*": [
         "dist/ngleaf/*"
+      ],
+      "@input-output-labs/ngleaf-3d-engine": [
+        "projects/ngleaf-3d-engine/src/public-api.ts"
       ]
     },
     "useDefineForClassFields": false

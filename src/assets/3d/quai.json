@@ -1,0 +1,164 @@
+{
+  "decor": {
+    "biome": "ville",
+    "seed": 11
+  },
+  "entities": [
+    {
+      "type": "ground",
+      "id": "cour",
+      "name": "Yard",
+      "width": 36,
+      "depth": 32,
+      "material": "goudron",
+      "zIndex": 0,
+      "position": { "x": 0, "y": 0, "z": 4 },
+      "rotation": { "x": 0, "y": 0, "z": 0 }
+    },
+    {
+      "type": "ground",
+      "id": "sol-entrepot",
+      "name": "Warehouse floor",
+      "width": 16,
+      "depth": 10,
+      "material": "beton",
+      "zIndex": 1,
+      "position": { "x": 0, "y": 0, "z": 0 },
+      "rotation": { "x": 0, "y": 0, "z": 0 }
+    },
+    {
+      "type": "building",
+      "id": "entrepot",
+      "name": "Warehouse",
+      "selectable": true,
+      "width": 16,
+      "depth": 10,
+      "height": 5,
+      "wallMaterial": "beton",
+      "roofMaterial": "fer",
+      "roof": "plat",
+      "chimney": false,
+      "openings": [
+        { "type": "door", "wall": "front", "along": 0, "width": 3.2, "height": 3.2, "sill": 0 },
+        { "type": "window", "wall": "left", "along": 0, "width": 1.6, "height": 1.2, "sill": 2.4 },
+        { "type": "window", "wall": "right", "along": 0, "width": 1.6, "height": 1.2, "sill": 2.4 }
+      ],
+      "position": { "x": 0, "y": 0, "z": 0 },
+      "rotation": { "x": 0, "y": 0, "z": 0 }
+    },
+    {
+      "type": "equipment",
+      "id": "quai",
+      "name": "Dock",
+      "kind": "quai",
+      "selectable": true,
+      "position": { "x": 0, "y": 0, "z": 7.2 },
+      "rotation": { "x": 0, "y": 0, "z": 0 }
+    },
+    {
+      "type": "equipment",
+      "id": "extincteur",
+      "name": "Extinguisher",
+      "kind": "extincteur",
+      "selectable": true,
+      "position": { "x": -2.4, "y": 0, "z": 4.6 },
+      "rotation": { "x": 0, "y": 0, "z": 0 }
+    },
+    {
+      "type": "rack",
+      "id": "rack",
+      "name": "Rack",
+      "selectable": true,
+      "width": 4,
+      "floors": 3,
+      "position": { "x": -4.2, "y": 0, "z": -1.5 },
+      "rotation": { "x": 0, "y": 0, "z": 0 }
+    },
+    {
+      "type": "vehicle",
+      "id": "camion",
+      "name": "Truck",
+      "kind": "camion",
+      "look": "livraison",
+      "selectable": true,
+      "position": { "x": 0, "y": 0, "z": 14 },
+      "rotation": { "x": 0, "y": -1.5708, "z": 0 }
+    },
+    {
+      "type": "vehicle",
+      "id": "chariot",
+      "name": "Forklift",
+      "kind": "chariot",
+      "look": "chantier",
+      "selectable": true,
+      "position": { "x": 5.5, "y": 0, "z": 8.5 },
+      "rotation": { "x": 0, "y": 3.1416, "z": 0 }
+    },
+    {
+      "type": "cargo",
+      "id": "palette",
+      "name": "Pallet",
+      "kind": "palette",
+      "selectable": true,
+      "position": { "x": -1.6, "y": 0, "z": 8.2 },
+      "rotation": { "x": 0, "y": 0, "z": 0 }
+    },
+    {
+      "type": "cargo",
+      "id": "carton-1",
+      "name": "Box 1",
+      "kind": "carton",
+      "selectable": true,
+      "position": { "x": 1.5, "y": 0, "z": 8 },
+      "rotation": { "x": 0, "y": 0.2, "z": 0 }
+    },
+    {
+      "type": "cargo",
+      "id": "carton-2",
+      "name": "Box 2",
+      "kind": "carton",
+      "selectable": true,
+      "position": { "x": 2.3, "y": 0, "z": 8.6 },
+      "rotation": { "x": 0, "y": -0.4, "z": 0 }
+    },
+    {
+      "type": "agent",
+      "id": "cariste",
+      "name": "Driver",
+      "selectable": true,
+      "skin": "mate",
+      "outfit": "visible",
+      "hair": "court",
+      "hairColor": "noir",
+      "corpulence": "moyenne",
+      "position": { "x": -4, "y": 0, "z": 9 },
+      "rotation": { "x": 0, "y": 0.4, "z": 0 },
+      "behaviours": [
+        {
+          "type": "habits",
+          "name": "Waits by the dock",
+          "pause": [8, 14],
+          "gestures": [
+            { "act": "play", "animation": "attente", "name": "Waits" },
+            { "act": "go", "to": { "x": -3.2, "z": 8.2 }, "name": "Steps closer" }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "screen",
+      "id": "panneau",
+      "name": "Dock sign",
+      "kind": "poster",
+      "selectable": true,
+      "text": "QUAI 1",
+      "fontSize": 72,
+      "ink": "#F7F4EE",
+      "background": "#2C5F8A",
+      "width": 2.4,
+      "height": 0.9,
+      "position": { "x": -8.35, "y": 2.4, "z": 0 },
+      "rotation": { "x": 0, "y": -1.5708, "z": 0 }
+    }
+  ]
+}

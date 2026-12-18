@@ -1,0 +1,18 @@
+---
+description: Update the 3D engine API guide when its API changes
+globs: projects/ngleaf-3d-engine/**/*.ts
+alwaysApply: false
+---
+
+# 3D engine API guide
+
+`projects/ngleaf-3d-engine/API-usage.MD` describes the public API of `@input-output-labs/ngleaf-3d-engine`.
+
+When a change affects that API, update the guide in the same change:
+
+- a public method, event, type, or field added, renamed, or removed
+- a command, an orchestration step, or a condition
+- a variant (`kind`, biome, material) or a solid, carrying, or movement rule
+- view, sky, time, or camera behaviour visible to the caller
+
+The guide stays in English, with examples that compile. It does not document private methods or the application's JSON format, except the reminder that this JSON is turned into an `Orchestration` before `orchestrer`.
