@@ -45,6 +45,10 @@ const routes: Route[] = [
         loadChildren: () => import('./dashboard/dashboard.module').then(m => m.DashboardModule)
       },
       {
+        path: 'mcp',
+        loadChildren: () => import('./mcp/mcp-page.module').then(m => m.McpPageModule),
+      },
+      {
         path: 'leaf-labs',
         loadChildren: () => import('./leaf-labs/leaf-labs.module').then(m => m.LeafLabsModule)
       },

@@ -56,6 +56,15 @@
       <span>3D view</span>
     </a>
 
+    <a mat-button routerLink="/mcp"
+       routerLinkActive="active"
+       class="navigation-link"
+       [matTooltip]="collapsed ? 'MCP' : ''"
+       matTooltipPosition="right">
+      <mat-icon>hub</mat-icon>
+      <span>MCP</span>
+    </a>
+
     <a mat-button routerLink="/settings"
        routerLinkActive="active"
        class="navigation-link"
